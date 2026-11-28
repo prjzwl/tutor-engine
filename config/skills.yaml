@@ -1,0 +1,15 @@
+# The only place modules are registered. Restart the backend after editing.
+skills_root: skills   # module paths must resolve inside this directory
+
+modules:
+  - id: socratic_coding_tutor
+    name: Socratic Coding Tutor
+    description: Learn programming through guided questions.
+    path: skills/socratic_coding_tutor
+    enabled: true
+
+  - id: interview_prep
+    name: Interview Preparation
+    description: Practice technical and aptitude questions.
+    path: skills/interview_prep
+    enabled: true

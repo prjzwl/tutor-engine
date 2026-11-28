@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Learning Platform</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="#" id="home-link" class="brand">AI Learning Platform</a>
+    <span id="status-pill" class="pill hidden"></span>
+  </header>
+
+  <div id="banner" class="banner hidden" role="alert"></div>
+
+  <main>
+    <!-- Home: module list -->
+    <section id="view-home">
+      <h1>Choose a learning module</h1>
+      <p class="muted">Select a module to start a new session.</p>
+      <div id="module-list" class="cards"></div>
+    </section>
+
+    <!-- Item selection (problem / question) -->
+    <section id="view-pick" class="hidden">
+      <button class="link" id="pick-back">&larr; All modules</button>
+      <h1 id="pick-title"></h1>
+      <p class="muted" id="pick-desc"></p>
+      <div id="item-list" class="cards"></div>
+    </section>
+
+    <!-- Session -->
+    <section id="view-session" class="hidden">
+      <div class="session-head">
+        <button class="link" id="session-back">&larr; All modules</button>
+        <h1 id="session-title"></h1>
+      </div>
+
+      <div class="layout">
+        <aside class="panel" id="item-panel">
+          <h2 id="item-title"></h2>
+          <div id="item-body"></div>
+          <div id="solved-box" class="solved-box hidden">
+            <label class="switch">
+              <input type="checkbox" id="solved-toggle">
+              <span>Mark problem as solved</span>
+            </label>
+            <div id="solved-state" class="state-badge"></div>
+            <p class="muted small">Demo control: stands in for a future external evaluation system.</p>
+          </div>
+        </aside>
+
+        <section class="panel chat-panel">
+          <div id="messages" class="messages" aria-live="polite"></div>
+          <div id="loading" class="loading hidden"><span class="spinner"></span> Thinking&hellip;</div>
+          <div id="evaluation" class="evaluation hidden"></div>
+          <form id="chat-form" class="composer">
+            <textarea id="input" rows="3" maxlength="4000" placeholder="Type your message&hellip;"></textarea>
+            <div class="composer-buttons">
+              <button type="submit" id="send" class="primary">Send</button>
+              <button type="button" id="clear" class="secondary">Clear conversation</button>
+              <button type="button" id="retry" class="secondary hidden">Retry question</button>
+              <button type="button" id="next" class="secondary hidden">Next question</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

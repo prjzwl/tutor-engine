@@ -1,0 +1,31 @@
+skill:
+  id: socratic_coding_tutor
+  enabled: true
+  kind: tutor
+
+behavior:
+  ask_guiding_questions: true
+  provide_hints: true
+  reveal_complete_solution: false   # only true in effect when the app solved flag is true
+  explain_complexity: true
+  allow_code_review: true
+
+session:
+  allow_problem_switching: false
+  use_solved_flag: true
+
+response:
+  concise: true
+  use_markdown: true
+
+items:
+  # Fields shown to the student in the UI. Everything else is teacher-only.
+  public_fields: [id, title, difficulty, statement, input_output, constraints, examples, learning_objectives]
+  reference_requires_solved: true
+
+examples:
+  max_included: 6
+
+enforcement:
+  # Backend check: while unsolved, replies with more code lines than this are rewritten/replaced.
+  max_code_lines_unsolved: 10

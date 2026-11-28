@@ -1,0 +1,17 @@
+solution_summary: >
+  Maintain low and high indices. While low <= high, compute mid, compare nums[mid] to target:
+  return mid on equality, else search the right half (low = mid + 1) or the left half (high = mid - 1).
+  Return -1 when the bounds cross.
+reference_code: |
+  def search(nums, target):
+      low, high = 0, len(nums) - 1
+      while low <= high:
+          mid = low + (high - low) // 2
+          if nums[mid] == target:
+              return mid
+          if nums[mid] < target:
+              low = mid + 1
+          else:
+              high = mid - 1
+      return -1
+complexity: "Time O(log n), space O(1). Alternatives: recursive version (O(log n) stack), bisect module."

@@ -1,0 +1,14 @@
+solution_summary: >
+  Iterate once with prev (initially null) and curr (initially head). For each node, save curr.next,
+  point curr.next to prev, then advance prev and curr. Return prev.
+reference_code: |
+  def reverse_list(head):
+      prev = None
+      curr = head
+      while curr:
+          nxt = curr.next
+          curr.next = prev
+          prev = curr
+          curr = nxt
+      return prev
+complexity: "Time O(n), space O(1). A recursive version uses O(n) stack."

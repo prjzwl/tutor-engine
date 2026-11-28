@@ -1,0 +1,32 @@
+app:
+  name: AI Learning Platform
+  host: 127.0.0.1
+  port: 8000
+  debug: true
+
+llm:
+  provider: ollama
+  default_model: local_model
+
+  request_timeout: 300   # CPU-only local models can be slow on the first (cold) request
+  retry_attempts: 1
+
+  models:
+    local_model:
+      # Must be a model you have already pulled: `ollama pull <name>`.
+      # Override without editing this file via OLLAMA_MODEL / OLLAMA_BASE_URL.
+      name: qwen2.5:3b
+      base_url: http://localhost:11434
+      context_length: 8192
+      temperature: 0.2
+      num_predict: 1024
+
+sessions:
+  storage: memory
+  reset_on_restart: true
+  history_limit: 12        # max past messages sent to the model
+  max_sessions: 200        # oldest session is evicted beyond this
+  max_message_chars: 4000  # max length of one user message
+
+policies:
+  global_directory: policies/global

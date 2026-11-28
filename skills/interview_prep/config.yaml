@@ -1,0 +1,37 @@
+skill:
+  id: interview_prep
+  enabled: true
+  kind: interview
+
+behavior:
+  one_question_at_a_time: true
+  evaluate_each_answer: true
+  explain_mistakes: true
+
+session:
+  allow_problem_switching: true
+  use_solved_flag: false
+
+response:
+  concise: true
+  use_markdown: false
+
+items:
+  public_fields: [id, topic, question]
+  reference_requires_solved: false
+
+examples:
+  max_included: 4
+
+evaluation:
+  threshold: 70          # acceptance threshold, applied by the backend (score >= threshold)
+
+  scoring:               # weights must add up to 100
+    correctness: 50
+    completeness: 30
+    clarity: 20
+
+  behavior:
+    explain_missing_concepts: true
+    allow_retry: true
+    reveal_reference_answer: false

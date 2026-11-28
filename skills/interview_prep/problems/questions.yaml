@@ -1,0 +1,99 @@
+questions:
+  - id: rest_apis
+    topic: REST APIs
+    question: What is a REST API, and what are the key principles that make an API RESTful?
+    reference_concepts: [resources identified by URLs, stateless client-server communication, uniform interface, standard HTTP methods, representations such as JSON, cacheability, layered system]
+    common_mistakes: [claiming REST is a protocol, saying REST requires JSON, ignoring statelessness]
+    rubric:
+      correctness: Accurately describes REST as an architectural style, not a protocol.
+      completeness: Mentions resources, statelessness, uniform interface and HTTP methods.
+      clarity: Gives a short coherent explanation, ideally with an example endpoint.
+    reference_answer: REST is an architectural style where resources are identified by URLs and manipulated through a uniform interface using standard HTTP methods. Communication is stateless, representations (often JSON) are exchanged, responses can be cacheable, and the system can be layered.
+
+  - id: http_methods
+    topic: HTTP methods
+    question: Explain the main HTTP methods (GET, POST, PUT, PATCH, DELETE) and which of them are idempotent.
+    reference_concepts: [GET reads and is safe, POST creates or triggers actions and is not idempotent, PUT replaces a resource and is idempotent, PATCH partially updates, DELETE removes and is idempotent, safe versus idempotent distinction]
+    common_mistakes: [saying POST is idempotent, saying PUT and PATCH are the same, saying GET may change data]
+    rubric:
+      correctness: Correct semantics for each method and correct idempotency claims.
+      completeness: Covers all five methods and idempotency.
+      clarity: Organized, ideally one line per method.
+    reference_answer: GET reads (safe, idempotent). POST creates or triggers processing (not idempotent). PUT replaces a resource (idempotent). PATCH applies a partial update (not guaranteed idempotent). DELETE removes a resource (idempotent).
+
+  - id: sql_joins
+    topic: SQL joins
+    question: What is the difference between INNER JOIN, LEFT JOIN and FULL OUTER JOIN?
+    reference_concepts: [INNER JOIN returns only matching rows, LEFT JOIN keeps all left rows with NULLs for missing matches, FULL OUTER JOIN keeps all rows from both tables, join condition on keys]
+    common_mistakes: [saying INNER JOIN returns unmatched rows, mixing up LEFT and RIGHT, forgetting NULLs]
+    rubric:
+      correctness: Correct description of which rows each join returns.
+      completeness: Covers all three joins and the NULL behavior.
+      clarity: Clear, ideally with a small example.
+    reference_answer: INNER JOIN returns rows that match in both tables. LEFT JOIN returns all rows from the left table plus matching rows from the right, with NULLs where there is no match. FULL OUTER JOIN returns all rows from both tables, filling NULLs where either side has no match.
+
+  - id: oop_pillars
+    topic: Object-oriented programming
+    question: What are the four pillars of object-oriented programming? Briefly explain each.
+    reference_concepts: [encapsulation hides state behind an interface, abstraction exposes essential behavior, inheritance reuses and extends classes, polymorphism allows different types behind one interface]
+    common_mistakes: [confusing abstraction with encapsulation, describing polymorphism only as overloading]
+    rubric:
+      correctness: Each pillar is correctly defined.
+      completeness: All four pillars are covered.
+      clarity: Concise definitions, examples welcome.
+    reference_answer: Encapsulation bundles data with methods and restricts direct access. Abstraction exposes only essential behavior. Inheritance lets a class reuse and extend another. Polymorphism lets objects of different types be used through the same interface with type-specific behavior.
+
+  - id: os_basics
+    topic: Operating systems
+    question: What does an operating system do? Describe its main responsibilities.
+    reference_concepts: [process management and scheduling, memory management, file system management, device management through drivers, security and access control, providing system calls and user interface]
+    common_mistakes: [describing it as only a user interface, confusing OS with applications or the kernel only]
+    rubric:
+      correctness: Accurate description of OS roles.
+      completeness: Mentions at least processes, memory, files, devices.
+      clarity: Structured list or short paragraph.
+    reference_answer: An operating system manages hardware and provides services to programs. Main responsibilities are process management and scheduling, memory management, file systems, device management via drivers, security and access control, and offering system calls and interfaces.
+
+  - id: process_vs_thread
+    topic: Processes and threads
+    question: What is the difference between a process and a thread?
+    reference_concepts: [process has its own address space and resources, threads share the process memory, threads are lighter to create and switch, communication between threads is easier but needs synchronization, a crash in a process is isolated while a thread can affect the whole process, race conditions]
+    common_mistakes: [saying threads have separate memory, saying processes cannot communicate]
+    rubric:
+      correctness: Correct isolation and sharing model.
+      completeness: Covers memory, cost, communication and risks.
+      clarity: Clear comparison.
+    reference_answer: A process is a running program with its own address space and resources. A thread is a unit of execution inside a process; threads share the process memory and resources, are cheaper to create and switch, but need synchronization to avoid race conditions. Processes are isolated from each other.
+
+  - id: data_structures_stack_queue
+    topic: Data structures
+    question: Compare a stack and a queue. Give an example use of each.
+    reference_concepts: [stack is LIFO with push and pop at one end, queue is FIFO with enqueue at the back and dequeue at the front, example uses such as call stack or undo for stacks, task scheduling or BFS for queues, O(1) operations]
+    common_mistakes: [swapping LIFO and FIFO, no example]
+    rubric:
+      correctness: Correct ordering semantics.
+      completeness: Both structures plus an example for each.
+      clarity: Short and organized.
+    reference_answer: A stack is last-in first-out; elements are pushed and popped at the same end (for example the function call stack or undo history). A queue is first-in first-out; elements are added at the back and removed from the front (for example task scheduling or breadth-first search). Basic operations are O(1).
+
+  - id: algorithms_sorting
+    topic: Basic algorithms
+    question: Explain how binary search works and why it requires sorted data. What is its time complexity?
+    reference_concepts: [compare target with the middle element, discard half of the range each step, requires sorted order to know which half to discard, O(log n) time, O(1) extra space iteratively]
+    common_mistakes: [claiming it works on unsorted data, saying O(n), saying O(n log n)]
+    rubric:
+      correctness: Correct procedure and complexity.
+      completeness: Covers halving, sorted requirement and complexity.
+      clarity: Step-by-step or concise paragraph.
+    reference_answer: Binary search compares the target to the middle element and discards the half that cannot contain it, repeating until found or the range is empty. Sorted order is needed to know which half to keep. Time complexity is O(log n).
+
+  - id: aptitude_work_rate
+    topic: Basic aptitude
+    question: A can finish a job in 6 days and B can finish the same job in 3 days. Working together, how many days do they take? Explain your reasoning.
+    reference_concepts: [work rate is job per day, A rate is 1/6, B rate is 1/3, combined rate is 1/6 + 1/3 = 1/2, time is the reciprocal, 2 days]
+    common_mistakes: [averaging the days, adding the days, arithmetic errors]
+    rubric:
+      correctness: Final answer of 2 days from correct rates.
+      completeness: Shows rates, their sum and the reciprocal.
+      clarity: Steps are easy to follow.
+    reference_answer: A's rate is 1/6 job per day and B's is 1/3. Together 1/6 + 1/3 = 1/2 job per day, so they take 2 days.

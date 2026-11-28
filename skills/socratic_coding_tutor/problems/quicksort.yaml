@@ -1,0 +1,30 @@
+id: quicksort
+title: Quick Sort
+difficulty: medium
+statement: >
+  Implement quick sort: sort a list of integers in ascending order using the divide-and-conquer
+  quick sort algorithm.
+input_output: |
+  Input: a list of integers `nums`.
+  Output: the list sorted in ascending order (sorting in place or returning a new list are both fine).
+constraints:
+  - "0 <= len(nums) <= 100000"
+  - "-1000000000 <= nums[i] <= 1000000000"
+  - "values may repeat"
+examples:
+  - input: "nums = [5, 2, 9, 1, 5, 6]"
+    output: "[1, 2, 5, 5, 6, 9]"
+  - input: "nums = [3]"
+    output: "[3]"
+  - input: "nums = []"
+    output: "[]"
+learning_objectives:
+  - Understand partitioning around a pivot.
+  - Apply recursion with a correct base case.
+  - Understand best, average and worst-case behavior and how pivot choice affects them.
+teacher_notes:
+  partitioning_concept: "Choose a pivot, rearrange so smaller elements are on one side and larger on the other; the pivot ends in its final position."
+  recursive_approach: "Recursively sort the sub-ranges left and right of the pivot; base case is a range of size 0 or 1."
+  important_edge_cases: [empty list, single element, all equal elements, already sorted input, reverse sorted input, duplicates, deep recursion]
+  expected_time_complexity: "O(n log n) average, O(n^2) worst case"
+  expected_space_complexity: "O(log n) average recursion stack (in place), O(n) worst case"
