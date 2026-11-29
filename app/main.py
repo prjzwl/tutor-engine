@@ -11,7 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import chat, modules, sessions, speech
+from app.api import chat, modules, sessions, speaking, speech
 from app.config_loader import BASE_DIR, ConfigError, load_settings, load_speech_settings
 from app.deps import AppContext
 from app.llm_manager import LLMError, OllamaClient
@@ -90,6 +90,7 @@ def create_app() -> FastAPI:
     app.include_router(sessions.router)
     app.include_router(chat.router)
     app.include_router(speech.router)
+    app.include_router(speaking.router)
     app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
     return app
 

@@ -1,0 +1,16 @@
+id: conv_meeting_someone
+title: Meeting Someone for the First Time
+level: beginner
+mode: guided_conversation
+description: Have a friendly first conversation with a new classmate.
+character: "Priya, a friendly computer science student on campus"
+situation: "You just joined a new study group and meet Priya before class starts."
+opening_line: "Hi there! I am Priya. I don't think we have met yet. What is your name?"
+objectives:
+  - Greet Priya politely and say your name
+  - Mention where you are from or what you study
+  - Ask Priya one simple question
+hints:
+  - "Hi Priya, my name is... Nice to meet you!"
+  - "I live in... and I am studying..."
+  - "What subject do you like best?"

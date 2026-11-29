@@ -1,0 +1,42 @@
+skill:
+  id: english_speaking_tutor
+  enabled: true
+  kind: speaking
+
+behavior:
+  beginner_friendly_english: true
+  stay_in_scenario: true
+  correct_gently: true
+  encourage_natural_communication: true
+
+session:
+  allow_problem_switching: true
+  use_solved_flag: false
+
+response:
+  concise: true
+  use_markdown: false
+
+items:
+  content_dir: lessons
+  public_fields: [id, title, level, mode]
+  optional_public_fields:
+    - description
+    - sentences
+    - character
+    - situation
+    - objectives
+    - opening_line
+    - hints
+  reference_requires_solved: false
+
+examples:
+  max_included: 4
+
+speaking:
+  modes: [listen_repeat, guided_conversation, roleplay_assessment]
+  allow_contractions: true
+  thresholds:
+    correct: 0.90
+    almost_correct: 0.70
+  roleplay_pass_threshold: 70

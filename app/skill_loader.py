@@ -21,7 +21,7 @@ class _Strict(BaseModel):
 class SkillMeta(_Strict):
     id: str
     enabled: bool
-    kind: Literal["tutor", "interview"]
+    kind: Literal["tutor", "interview", "speaking"]
 
 
 class SessionOpts(_Strict):
@@ -35,8 +35,28 @@ class ResponseOpts(_Strict):
 
 
 class ItemsOpts(_Strict):
+    content_dir: str = Field("problems", min_length=1)
     public_fields: list[str] = Field(min_length=1)
+    optional_public_fields: list[str] = []
     reference_requires_solved: bool = True
+
+
+class SpeakingThresholds(_Strict):
+    correct: float = Field(0.90, ge=0.5, le=1.0)
+    almost_correct: float = Field(0.70, ge=0.2, le=0.99)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> "SpeakingThresholds":
+        if self.almost_correct >= self.correct:
+            raise ValueError("speaking.thresholds.almost_correct must be < speaking.thresholds.correct")
+        return self
+
+
+class SpeakingOpts(_Strict):
+    modes: list[Literal["listen_repeat", "guided_conversation", "roleplay_assessment"]] = Field(min_length=1)
+    allow_contractions: bool = True
+    thresholds: SpeakingThresholds = SpeakingThresholds()
+    roleplay_pass_threshold: int = Field(70, ge=0, le=100)
 
 
 class ExamplesOpts(_Strict):
@@ -81,11 +101,14 @@ class ModuleConfig(_Strict):
     examples: ExamplesOpts = ExamplesOpts()
     enforcement: EnforcementOpts = EnforcementOpts()
     evaluation: Evaluation | None = None
+    speaking: SpeakingOpts | None = None
 
     @model_validator(mode="after")
     def _kind_rules(self) -> "ModuleConfig":
         if self.skill.kind == "interview" and self.evaluation is None:
             raise ValueError("kind 'interview' requires an 'evaluation' section")
+        if self.skill.kind == "speaking" and self.speaking is None:
+            raise ValueError("kind 'speaking' requires a 'speaking' section")
         return self
 
 
@@ -106,9 +129,12 @@ class Module:
     def kind(self) -> str:
         return self.config.skill.kind
 
+    def public_item(self, item: dict[str, Any]) -> dict[str, Any]:
+        fields = list(self.config.items.public_fields) + list(self.config.items.optional_public_fields)
+        return {k: item[k] for k in fields if k in item}
+
     def public_items(self) -> list[dict[str, Any]]:
-        fields = self.config.items.public_fields
-        return [{k: item[k] for k in fields if k in item} for item in self.items.values()]
+        return [self.public_item(item) for item in self.items.values()]
 
     def get_item(self, item_id: str) -> dict[str, Any] | None:
         return self.items.get(item_id)
@@ -142,13 +168,16 @@ def _load_examples(path: Path) -> list[dict[str, Any]]:
 
 
 def _collect_items(problems_dir: Path, module_root: Path) -> dict[str, dict[str, Any]]:
-    """Read every *.yaml directly under problems/. A file holds one item (mapping with
-    'id') or a 'questions' list of items."""
+    """Read every *.yaml under `problems_dir` (excluding `reference/`). A file holds
+    one item (mapping with 'id') or a 'questions' list of items."""
     items: dict[str, dict[str, Any]] = {}
     if not problems_dir.is_dir():
         raise ConfigError(f"Required module folder missing: {problems_dir}")
-    for file in sorted(problems_dir.glob("*.yaml")):
-        resolve_inside(module_root, file.relative_to(module_root))  # symlink escape check
+    for file in sorted(problems_dir.rglob("*.yaml")):
+        rel = file.relative_to(module_root)
+        if "reference" in rel.parts or any(part.startswith(".") for part in rel.parts):
+            continue
+        resolve_inside(module_root, rel)  # symlink escape check
         data = _load_yaml_any(file)
         entries = data.get("questions") if isinstance(data, dict) and "questions" in data else [data]
         for entry in entries or []:
@@ -194,7 +223,7 @@ def _load_module(entry: dict[str, Any], skills_root: Path) -> Module:
     if cfg.skill.id != mid:
         raise ConfigError(f"Module '{mid}': config.yaml skill.id is '{cfg.skill.id}' (must match registry id)")
 
-    problems_dir = module_root / "problems"
+    problems_dir = resolve_inside(module_root, cfg.items.content_dir)
     items = _collect_items(problems_dir, module_root)
     for item in items.values():
         missing = [f for f in cfg.items.public_fields if f not in item]

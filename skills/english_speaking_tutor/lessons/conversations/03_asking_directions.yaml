@@ -1,0 +1,16 @@
+id: conv_asking_directions
+title: Asking for Directions
+level: beginner
+mode: guided_conversation
+description: Ask a local resident how to walk to the nearest metro station.
+character: "Meera, a friendly neighborhood resident"
+situation: "You are near a busy market street and need help finding the nearest metro station."
+opening_line: "Hello! You look like you are trying to find somewhere. Can I help you?"
+objectives:
+  - Politely ask where the metro station is
+  - Confirm whether you should turn left or right
+  - Thank Meera before leaving
+hints:
+  - "Excuse me, could you tell me the way to the metro station?"
+  - "Should I go straight and turn left?"
+  - "Thank you very much for your help!"

@@ -18,6 +18,7 @@ class Session:
     last_evaluation: dict[str, Any] | None = None
     attempts: int = 0
     busy: bool = False  # guards against concurrent turns on one session
+    speaking_state: dict[str, Any] | None = None
 
 
 class SessionManager:
@@ -25,11 +26,23 @@ class SessionManager:
         self._cfg = cfg
         self._sessions: dict[str, Session] = {}
 
-    def create(self, module_id: str, item_id: str | None, solved: bool = False) -> Session:
+    def create(
+        self,
+        module_id: str,
+        item_id: str | None,
+        solved: bool = False,
+        speaking_state: dict[str, Any] | None = None,
+    ) -> Session:
         while len(self._sessions) >= self._cfg.max_sessions:
             self._sessions.pop(next(iter(self._sessions)))  # evict oldest
         sid = secrets.token_urlsafe(16)
-        session = Session(id=sid, module_id=module_id, item_id=item_id, solved=solved)
+        session = Session(
+            id=sid,
+            module_id=module_id,
+            item_id=item_id,
+            solved=solved,
+            speaking_state=speaking_state,
+        )
         self._sessions[sid] = session
         return session
 
@@ -44,6 +57,13 @@ class SessionManager:
         session.history.clear()
         session.last_evaluation = None
         session.attempts = 0
+        if session.speaking_state is not None:
+            session.speaking_state["sentence_index"] = 0
+            session.speaking_state["completed_sentences"] = []
+            session.speaking_state["completed"] = False
+            session.speaking_state["turn_count"] = 0
+            session.speaking_state["last_repeat_feedback"] = None
+            session.speaking_state["last_assessment"] = None
 
     def append(self, session: Session, role: str, content: str) -> None:
         session.history.append({"role": role, "content": content})

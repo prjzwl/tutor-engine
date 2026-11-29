@@ -2,6 +2,8 @@
 prompts, policies or model settings."""
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 _ID = r"^[A-Za-z0-9_\-]{1,64}$"
@@ -52,3 +54,18 @@ class SynthesizeRequest(_Strict):
         if not v:
             raise ValueError("text must not be blank")
         return v
+
+
+class CreateSpeakingSessionRequest(_Strict):
+    lesson_id: str = Field(pattern=_ID)
+
+
+class SpeakingStateUpdateRequest(_Strict):
+    sentence_index: int | None = Field(None, ge=0)
+    action: Literal["next", "prev", "reset"] | None = None
+
+    @model_validator(mode="after")
+    def _has_action_or_index(self) -> "SpeakingStateUpdateRequest":
+        if self.sentence_index is None and self.action is None:
+            raise ValueError("provide 'sentence_index' or 'action'")
+        return self

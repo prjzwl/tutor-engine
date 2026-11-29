@@ -1,0 +1,21 @@
+id: introducing_yourself
+title: Introducing Yourself
+level: beginner
+mode: listen_repeat
+description: Practice greeting someone and sharing basic personal details.
+
+sentences:
+  - id: sentence_1
+    text: "Hello, my name is John."
+
+  - id: sentence_2
+    text: "I live in Bengaluru."
+
+  - id: sentence_3
+    text: "I am a university student."
+
+  - id: sentence_4
+    text: "Nice to meet you."
+
+  - id: sentence_5
+    text: "How are you today?"

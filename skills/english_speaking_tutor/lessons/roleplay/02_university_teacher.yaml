@@ -1,0 +1,16 @@
+id: roleplay_university_teacher
+title: Speaking with a University Teacher
+level: intermediate
+mode: roleplay_assessment
+description: Practice a polite academic conversation about an upcoming assignment deadline.
+character: "Dr. Nair, a university course instructor"
+situation: "You have been unwell for two days and want to ask Dr. Nair politely for a short extension on an assignment and clarify one requirement."
+opening_line: "Come in! You wanted to talk about Friday's assignment. How can I help you?"
+objectives:
+  - Explain your situation clearly and respectfully
+  - Ask for a specific extension date
+  - Ask one clarifying question about the assignment
+hints:
+  - "Good afternoon, Dr. Nair. I was unwell earlier this week..."
+  - "Would it be possible to submit the assignment on Monday instead?"
+  - "Could you please clarify whether we need to include code examples?"

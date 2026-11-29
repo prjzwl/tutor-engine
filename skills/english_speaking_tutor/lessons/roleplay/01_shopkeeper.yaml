@@ -1,0 +1,16 @@
+id: roleplay_shopkeeper
+title: Talking to a Shopkeeper
+level: beginner
+mode: roleplay_assessment
+description: Handle a real-world shopping interaction independently, then receive structured feedback.
+character: "Ramesh, a small grocery store owner"
+situation: "You need to buy rice, apples, and bottled water, ask about prices, and check if digital payment is accepted."
+opening_line: "Welcome! What would you like to buy today?"
+objectives:
+  - Ask for at least two grocery items clearly
+  - Ask for the price or quantity
+  - Complete the purchase politely
+hints:
+  - "Do you have fresh apples and bottled water?"
+  - "How much is one kilogram of rice?"
+  - "Can I pay by UPI or card?"

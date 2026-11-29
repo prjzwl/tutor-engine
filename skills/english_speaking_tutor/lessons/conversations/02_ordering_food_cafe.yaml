@@ -1,0 +1,16 @@
+id: conv_ordering_food
+title: Ordering Food at a Cafe
+level: beginner
+mode: guided_conversation
+description: Practice ordering drinks and snacks politely at a cafe counter.
+character: "Arun, a helpful cafe barista"
+situation: "You walk up to the counter at a small neighborhood cafe to order something to drink and eat."
+opening_line: "Good morning! Welcome to Sunrise Cafe. What can I get for you today?"
+objectives:
+  - Ask for the menu or ask about an item
+  - Order a drink and a snack politely
+  - Ask the total price and say thank you
+hints:
+  - "Could I see the menu, please?"
+  - "I would like a cup of coffee and a sandwich, please."
+  - "How much does that cost?"

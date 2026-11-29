@@ -13,3 +13,9 @@ modules:
     description: Practice technical and aptitude questions.
     path: skills/interview_prep
     enabled: true
+
+  - id: english_speaking_tutor
+    name: English Speaking Tutor
+    description: Practice spoken English with listen-and-repeat drills, guided conversations, and roleplay feedback.
+    path: skills/english_speaking_tutor
+    enabled: true

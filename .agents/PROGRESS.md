@@ -16,17 +16,12 @@
 
 ## Iteration 2 (`MASTERPROMPT2.md`)
 
-**Stage:** Phase 3 complete — all speech Python dependencies installed (CPU-only PyTorch), `whisper.cpp` compiled, all models downloaded, and all 4 STT/TTS adapters verified offline.
+**Stage:** Phase 4 complete — `english_speaking_tutor` registered, YAML lessons/scenarios created, and Listen-and-Repeat pipeline verified end-to-end (offline, zero LLM calls).
 
-**Verified (Phase 3):**
-- `uv sync` installed `torch==2.15.0+cpu` (no CUDA/NVIDIA packages), `faster-whisper==1.2.1`, `av==16.1.0`, `kokoro==0.9.4`, `misaki==0.9.4`, `en-core-web-sm==3.8.0`, `espeakng-loader==0.2.4`, `piper-tts==1.8.0`, `soundfile==0.14.0`, `huggingface-hub==2.5.0`.
-- `whisper.cpp` cloned to `tools/whisper.cpp` and compiled (`gcc` 15.3 + CMake Release) -> `tools/whisper.cpp/build/bin/whisper-cli` (82 MB directory).
-- Models downloaded via `setup_models.py --all` (and re-run idempotently without re-downloading):
-  - `models/stt/faster-whisper/small.en` (464 MB / 463.58 MiB)
-  - `models/stt/whisper-cpp/ggml-medium-32-2.en.bin` (758 MB / 757.23 MiB)
-  - `models/tts/kokoro/` (`config.json`, `kokoro-v1_0.pth`, `voices/af_heart.pt` — 313 MB / 312.56 MiB)
-  - `models/tts/piper/` (`en_US-lessac-medium.onnx`, `.onnx.json`, `MODEL_CARD` — 61 MB / 60.28 MiB)
-- Offline smoke tests (`"Hello, my name is John."`): Kokoro 1350 ms, Piper 121 ms, faster-whisper 3519 ms, whisper.cpp 19946 ms — all succeeded offline inside sandbox.
-- Note: host system binary `espeak-ng` is missing (no root install run); `espeakng-loader` inside `.venv` handled Kokoro G2P fallback offline, and `sudo zypper install -y espeak-ng` is documented.
+**Verified (Phase 4):**
+- Extended `app/skill_loader.py` for `kind: "speaking"`, `items.content_dir`, `optional_public_fields`, `speaking` config, and recursive non-`reference` YAML loading.
+- Created `skills/english_speaking_tutor/` (`config.yaml`, `skill.md`, `policy.md`, `examples.yaml`) plus 8 YAML items: 3 `listen_repeat` lessons (exact 15 sentences from `MASTERPROMPT2.md` §12), 3 `guided_conversation` scenarios, and 2 `roleplay_assessment` scenarios.
+- Registered `english_speaking_tutor` in `config/skills.yaml`; added `speaking_state` to `Session` (`app/session_manager.py`); implemented `app/api/speaking.py` (`GET /api/modules/english_speaking_tutor/lessons`, `GET .../lessons/{id}`, `POST/GET/PATCH/DELETE /api/speaking/sessions`, `POST /api/speaking/sessions/{id}/repeat`).
+- ASGI verification passed: `GET /api/modules` lists all 3 modules; existing `socratic_coding_tutor` & `interview_prep` routes preserved; Kokoro WAV synthesis -> `/repeat` STT (`faster_whisper`) -> `evaluate_repeat` returned `status='correct'`, `similarity_percent=100`, updated `completed_sentences`, and sentence navigation (`next`/`reset`) worked.
 
-**Next recommended action:** Execute Phase 4 (`skill_loader` `speaking` kind, `skills/english_speaking_tutor/` YAML lessons/scenarios, `config/skills.yaml` registration, and `/api/speaking/*` Listen-and-Repeat backend).
+**Next recommended action:** Execute Phase 5 (run real TTS & STT provider comparison tests across Kokoro, Piper, faster-whisper, and whisper.cpp; document actual results and licences in `SPEECH_PROVIDERS.md`).

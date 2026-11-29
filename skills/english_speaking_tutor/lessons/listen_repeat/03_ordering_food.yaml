@@ -1,0 +1,21 @@
+id: ordering_food
+title: Ordering Food
+level: beginner
+mode: listen_repeat
+description: Practice polite sentences used in a cafe or restaurant.
+
+sentences:
+  - id: sentence_1
+    text: "I would like a cup of coffee."
+
+  - id: sentence_2
+    text: "Can I see the menu, please?"
+
+  - id: sentence_3
+    text: "How much does this cost?"
+
+  - id: sentence_4
+    text: "Could I have some water?"
+
+  - id: sentence_5
+    text: "Thank you for the food."

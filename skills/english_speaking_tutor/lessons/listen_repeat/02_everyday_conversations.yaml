@@ -1,0 +1,21 @@
+id: everyday_conversations
+title: Everyday Conversations
+level: beginner
+mode: listen_repeat
+description: Practice common daily phrases for polite requests and greetings.
+
+sentences:
+  - id: sentence_1
+    text: "What are you doing today?"
+
+  - id: sentence_2
+    text: "I am going to the market."
+
+  - id: sentence_3
+    text: "Could you please help me?"
+
+  - id: sentence_4
+    text: "I will be back soon."
+
+  - id: sentence_5
+    text: "Have a nice day."

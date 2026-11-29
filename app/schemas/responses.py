@@ -106,3 +106,56 @@ class SynthesizeOut(BaseModel):
     rate: float | None = None
     cached: bool = False
     processing_time_ms: int = 0
+
+
+class SpeakingLessonsOut(BaseModel):
+    module_id: str
+    lessons: list[dict[str, Any]]
+
+
+class WordDiffOut(BaseModel):
+    op: str
+    word: str | None = None
+    expected: str | None = None
+    actual: str | None = None
+
+
+class RepeatFeedbackOut(BaseModel):
+    status: str
+    status_label: str
+    similarity_percent: int
+    expected_sentence: str
+    recognized_transcript: str
+    normalized_expected: str
+    normalized_actual: str
+    missing_words: list[str]
+    extra_words: list[str]
+    substituted_words: list[dict[str, str]]
+    word_diff: list[WordDiffOut]
+    feedback: str
+    disclaimer: str
+    stt_provider: str
+    stt_model: str
+    processing_time_ms: int
+    audio_duration: float | None = None
+
+
+class SpeakingSessionOut(BaseModel):
+    session_id: str
+    module_id: str
+    lesson_id: str
+    mode: str
+    lesson: dict[str, Any]
+    sentence_index: int = 0
+    total_sentences: int = 0
+    completed_sentences: list[str] = []
+    completed: bool = False
+    turn_count: int = 0
+    messages: list[MessageOut] = []
+    last_repeat_feedback: RepeatFeedbackOut | None = None
+    last_assessment: dict[str, Any] | None = None
+
+
+class RepeatTurnOut(BaseModel):
+    feedback: RepeatFeedbackOut
+    session: SpeakingSessionOut
