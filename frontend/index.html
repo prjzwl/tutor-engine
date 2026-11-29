@@ -10,6 +10,8 @@
   <header class="topbar">
     <a href="#" id="home-link" class="brand">AI Learning Platform</a>
     <span id="status-pill" class="pill hidden"></span>
+    <span id="speech-pill" class="pill muted-pill hidden"></span>
+    <button type="button" id="open-diagnostics-btn" class="link topbar-action">Speech Diagnostics</button>
   </header>
 
   <div id="banner" class="banner hidden" role="alert"></div>
@@ -30,7 +32,7 @@
       <div id="item-list" class="cards"></div>
     </section>
 
-    <!-- Session -->
+    <!-- Session (Coding Tutor & Interview Prep) -->
     <section id="view-session" class="hidden">
       <div class="session-head">
         <button class="link" id="session-back">&larr; All modules</button>
@@ -65,6 +67,167 @@
             </div>
           </form>
         </section>
+      </div>
+    </section>
+
+    <!-- English Speaking Tutor & Speech Diagnostics -->
+    <section id="view-speaking" class="hidden">
+      <div class="session-head">
+        <button class="link" id="speaking-back">&larr; All modules</button>
+        <h1 id="speaking-title">English Speaking Tutor</h1>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Speaking tutor modes">
+        <button type="button" class="tab active" data-tab="listen_repeat">Listen &amp; Repeat</button>
+        <button type="button" class="tab" data-tab="guided_conversation">Guided Conversation</button>
+        <button type="button" class="tab" data-tab="roleplay_assessment">Roleplay Assessment</button>
+        <button type="button" class="tab" data-tab="diagnostics">Speech Diagnostics</button>
+      </div>
+
+      <!-- Mode A: Listen and Repeat -->
+      <div id="sp-tab-listen_repeat" class="sp-tab-pane">
+        <div class="layout">
+          <aside class="panel">
+            <h2>Lessons</h2>
+            <div id="lr-lesson-list" class="lesson-list"></div>
+            <div id="lr-progress-box" class="progress-box hidden">
+              <div class="progress-head">
+                <span id="lr-progress-label" class="small muted"></span>
+                <span id="lr-completed-badge" class="state-badge unsolved"></span>
+              </div>
+              <div class="progress-track"><div id="lr-progress-bar" class="progress-fill"></div></div>
+              <div id="lr-sentence-dots" class="dot-row"></div>
+            </div>
+          </aside>
+
+          <section class="panel sp-main">
+            <div id="lr-empty" class="empty">Select a lesson on the left to start practicing.</div>
+            <div id="lr-stage" class="hidden">
+              <div class="sp-stage-head">
+                <span id="lr-lesson-meta" class="tag"></span>
+                <span id="lr-counter" class="muted small"></span>
+              </div>
+              <div id="lr-sentence-box" class="sentence-box"></div>
+
+              <div class="control-row">
+                <button type="button" id="lr-play" class="primary">Play sentence</button>
+                <button type="button" id="lr-replay" class="secondary" disabled>Replay</button>
+                <button type="button" id="lr-record" class="primary rec-btn">Record</button>
+                <button type="button" id="lr-stop" class="secondary hidden">Stop recording</button>
+              </div>
+
+              <div id="lr-rec-indicator" class="rec-indicator hidden">
+                <span class="rec-dot"></span>
+                <span id="lr-rec-text">Recording&hellip; 00:00</span>
+              </div>
+              <div id="lr-duration-note" class="muted small hidden"></div>
+              <audio id="lr-audio" class="audio-player hidden" controls></audio>
+              <div id="lr-loading" class="loading hidden"><span class="spinner"></span> <span id="lr-loading-text">Processing&hellip;</span></div>
+
+              <div id="lr-feedback" class="repeat-feedback hidden"></div>
+
+              <div class="control-row nav-row">
+                <button type="button" id="lr-prev" class="secondary">Previous</button>
+                <button type="button" id="lr-retry" class="secondary hidden">Record again</button>
+                <button type="button" id="lr-next" class="primary">Next sentence</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Mode B & C: Guided Conversation / Roleplay Assessment -->
+      <div id="sp-tab-conversation" class="sp-tab-pane hidden">
+        <div class="layout">
+          <aside class="panel">
+            <h2 id="conv-sidebar-title">Scenarios</h2>
+            <div id="conv-scenario-list" class="lesson-list"></div>
+            <div id="conv-meta" class="conv-meta hidden"></div>
+            <div id="conv-actions-side" class="control-row hidden">
+              <button type="button" id="conv-hint-btn" class="secondary">Get hint</button>
+              <button type="button" id="conv-assess-btn" class="primary hidden">Finish &amp; Assess</button>
+            </div>
+          </aside>
+
+          <section class="panel chat-panel">
+            <div id="conv-empty" class="empty">Select a scenario on the left to start talking.</div>
+            <div id="conv-stage" class="conv-stage hidden">
+              <div id="conv-messages" class="messages" aria-live="polite"></div>
+              <div id="conv-loading" class="loading hidden"><span class="spinner"></span> <span id="conv-loading-text">Processing&hellip;</span></div>
+              <div id="conv-assessment" class="evaluation hidden"></div>
+
+              <div class="conv-voice-bar">
+                <button type="button" id="conv-rec-btn" class="secondary rec-btn">Record voice reply</button>
+                <button type="button" id="conv-stop-btn" class="secondary hidden">Stop &amp; Send Voice</button>
+                <span id="conv-rec-indicator" class="rec-indicator inline hidden">
+                  <span class="rec-dot"></span>
+                  <span id="conv-rec-text">00:00</span>
+                </span>
+                <label class="switch small-switch">
+                  <input type="checkbox" id="conv-autoplay" checked>
+                  <span>Auto-play replies</span>
+                </label>
+                <audio id="conv-audio" class="audio-player hidden" controls></audio>
+              </div>
+
+              <form id="conv-form" class="composer">
+                <textarea id="conv-input" rows="2" maxlength="4000" placeholder="Type your response or record your voice above&hellip;"></textarea>
+                <div class="composer-buttons">
+                  <button type="submit" id="conv-send" class="primary">Send</button>
+                  <button type="button" id="conv-reset" class="secondary">Reset scenario</button>
+                </div>
+              </form>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Speech Diagnostics & Provider Comparison Testing -->
+      <div id="sp-tab-diagnostics" class="sp-tab-pane hidden">
+        <div class="diag-grid">
+          <section class="panel">
+            <div class="sp-stage-head">
+              <h2>Configured Speech Providers</h2>
+              <button type="button" id="diag-refresh" class="secondary">Refresh status</button>
+            </div>
+            <p class="muted small">Provider, model, and voice selections live in <code>config/speech.yaml</code>. Edit YAML and restart the backend to switch providers.</p>
+            <div id="diag-status"></div>
+          </section>
+
+          <section class="panel">
+            <h2>Test TTS Provider</h2>
+            <p class="muted small">Synthesize arbitrary text with the currently configured TTS provider.</p>
+            <textarea id="diag-tts-text" rows="2" maxlength="1000">Hello, my name is John. I live in Bengaluru.</textarea>
+            <div class="control-row">
+              <label class="small">Speed:
+                <select id="diag-tts-speed">
+                  <option value="0.85">0.85x (Slower)</option>
+                  <option value="1.0" selected>1.0x (Normal)</option>
+                  <option value="1.15">1.15x (Faster)</option>
+                </select>
+              </label>
+              <button type="button" id="diag-tts-run" class="primary">Generate &amp; Play</button>
+            </div>
+            <div id="diag-tts-loading" class="loading hidden"><span class="spinner"></span> Synthesizing&hellip;</div>
+            <div id="diag-tts-meta" class="muted small"></div>
+            <audio id="diag-tts-audio" class="audio-player hidden" controls></audio>
+          </section>
+
+          <section class="panel">
+            <h2>Test STT Provider</h2>
+            <p class="muted small">Record a short spoken phrase to inspect the active STT provider's transcript and processing time.</p>
+            <div class="control-row">
+              <button type="button" id="diag-stt-rec" class="primary rec-btn">Record phrase</button>
+              <button type="button" id="diag-stt-stop" class="secondary hidden">Stop &amp; Transcribe</button>
+            </div>
+            <div id="diag-stt-indicator" class="rec-indicator hidden">
+              <span class="rec-dot"></span>
+              <span id="diag-stt-rec-text">Recording&hellip; 00:00</span>
+            </div>
+            <div id="diag-stt-loading" class="loading hidden"><span class="spinner"></span> Transcribing&hellip;</div>
+            <div id="diag-stt-result" class="diag-result hidden"></div>
+          </section>
+        </div>
       </div>
     </section>
   </main>

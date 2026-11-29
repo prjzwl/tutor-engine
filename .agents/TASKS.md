@@ -19,4 +19,5 @@
 - [x] Phase 4: Extend `skill_loader` for `speaking`, create `skills/english_speaking_tutor/` YAML content, register module, implement Listen & Repeat `/api/speaking/*` workflow
 - [x] Phase 5: Run real STT & TTS provider comparison tests and document results in `SPEECH_PROVIDERS.md`
 - [x] Phase 6: Guided Conversation & Independent Roleplay Assessment (Ollama prompt/validator integration, voice+text conversation, backend-controlled progression/assessment)
-- [ ] Phase 7: Frontend integration (Listen & Repeat, Guided Conversation, Roleplay Assessment, Speech Diagnostics), end-to-end verification, documentation (`README.md`, `SKILL_LOADING_GUIDE.md`, `.agents/`)
+- [x] Phase 7: Frontend integration (Listen & Repeat, Guided Conversation, Roleplay Assessment, Speech Diagnostics), end-to-end verification, documentation (`README.md`, `SKILL_LOADING_GUIDE.md`, `.agents/`)
+- [ ] Interactive live-microphone browser check (tested synthetic WAV + HTTP/JS/DOM end-to-end via live Uvicorn server; real human Indian-English mic recording requires interactive browser session)

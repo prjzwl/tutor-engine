@@ -22,4 +22,4 @@
   - STT adapters: `faster-whisper` (`small.en`, CPU `int8`) and `whisper.cpp` (`distil-medium.en` / `ggml-medium-32-2.en.bin`).
   - TTS adapters: `kokoro` (`af_heart`, primary), `piper-tts` (`en_US-lessac-medium`), and explicit `browser` TTS capability.
 - Explicit model download/setup (`app/speech/setup_models.py`), no silent startup downloads, browser `MediaRecorder` + FFmpeg audio normalization, developer speech diagnostics tab in frontend.
-- Target environment: openSUSE Leap 16.0 (CPU only, no CUDA; `ffmpeg`, `ffprobe`, `cmake`, `gcc`/`g++` available; `espeak-ng` check needed).
+- Target environment: openSUSE Leap 16.0 (CPU only, no CUDA; `ffmpeg`, `ffprobe`, `cmake`, `gcc`/`g++` installed; `espeak-ng` RPM absent from host, bundled `espeakng-loader` handles Python runtime G2P inside `.venv`).

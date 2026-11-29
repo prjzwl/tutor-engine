@@ -16,12 +16,20 @@
 
 ## Iteration 2 (`MASTERPROMPT2.md`)
 
-**Stage:** Phase 6 complete — Guided Conversation and Independent Roleplay Assessment implemented and verified live against Ollama (`qwen2.5:3b`) + Kokoro + faster-whisper.
+**Stage:** Iteration 2 (`MASTERPROMPT2.md`) complete through Phase 7 — `english_speaking_tutor`, modular STT/TTS speech pipeline, frontend integration, live server E2E verification, and documentation finished.
 
-**Verified (Phase 6):**
-- Offline prompt/validator/API error checks passed: `build_messages()` mode-filtered examples and output specs, `parse_speaking_turn()` JSON parsing + plain-text fallback + leak replacement, `parse_speaking_assessment()` + 5-criterion `speaking_final_score()` + backend threshold enforcement, 400 guards for `/conversation` on `listen_repeat` and `/assess` with zero user turns.
-- Live Ollama (`qwen2.5:3b`) end-to-end verification passed:
-  - Guided Conversation (`conv_ordering_food`): text turn returned contextual reply + Kokoro WAV audio (`2216 ms`); voice upload turn transcribed `"Can I see the menu, please?"` via `faster_whisper` -> contextual Ollama reply -> Kokoro WAV.
-  - Independent Roleplay (`roleplay_shopkeeper`): in-character reply -> `/assess` returned 5-criterion rubric breakdown, backend-computed `score: 90`, `passed: True` (`threshold: 70`), `mistakes`, `useful_vocabulary`, `summary`, and non-pronunciation disclaimer.
+**Verified (Phase 7):**
+- `frontend/index.html`, `frontend/style.css`, `frontend/app.js`: added `#view-speaking` (Listen & Repeat, Guided Conversation, Roleplay Assessment, Speech Diagnostics) with browser `MediaRecorder`, HTML5 `<audio>` + `window.speechSynthesis` support, and strictly text-node DOM rendering (`91` DOM IDs checked against HTML, zero `innerHTML`, balanced JS delimiters).
+- Architectural boundary verified via AST import scan: `app/api/speaking.py` and `app/speech/speech_evaluator.py` contain zero direct imports of `faster_whisper`, `whisper_cpp`, `kokoro`, or `piper`.
+- Live Uvicorn server E2E verification (`127.0.0.1:8000`) passed:
+  - Static frontend (`/` containing `#view-speaking`, `/app.js`, `/style.css`) returned HTTP 200.
+  - `/api/health` (`ai_available: true`), `/api/speech/health` (`faster_whisper` + `kokoro` both `loaded: true`), `/api/speech/providers`, `/api/modules` (`['socratic_coding_tutor', 'interview_prep', 'english_speaking_tutor']`).
+  - Existing `socratic_coding_tutor` & `interview_prep` endpoints passed cleanly.
+  - `english_speaking_tutor` Listen & Repeat (`introducing_yourself`): synthesized WAV (`RIFF`), submitted to `/repeat`, received `status='correct'`, `similarity_percent=100`, `"Hello, my name is John."`, updated `completed_sentences`, navigated `next`, deleted session, verified 400/404 error guards.
+- Updated `README.md`, `SKILL_LOADING_GUIDE.md`, `SPEECH_PROVIDERS.md`, and `.agents/` docs.
 
-**Next recommended action:** Execute Phase 7 (frontend `#view-speaking` UI for Listen & Repeat, Guided Conversation, Roleplay Assessment, and Speech Diagnostics; full end-to-end live server check across all 3 modules; `README.md`, `SKILL_LOADING_GUIDE.md`, and final `.agents/` docs).
+**Known issues / remaining notes:**
+- Host `espeak-ng` RPM is not installed (no root install performed); Kokoro runs via `espeakng-loader` inside `.venv`, and `sudo zypper install -y espeak-ng` is documented.
+- Browser UI mic recording and Indian English live speech accuracy were verified via API + FFmpeg + synthetic TTS audio; interactive click-through with a real microphone in a browser remains for manual user testing.
+
+**Next recommended action:** Open `http://127.0.0.1:8000` in a browser after starting `.venv/bin/python -m app.main`, test microphone recording on **Listen & Repeat** and **Speech Diagnostics**, and optionally compare `whisper_cpp` / `piper` via `config/speech.yaml`.

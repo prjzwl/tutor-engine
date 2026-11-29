@@ -13,13 +13,14 @@
 - `api/`: `modules.py` (health, modules, items), `sessions.py` (create/get/state/clear/delete), `chat.py` (tutor and interview turns), `speech.py` (speech health/providers/transcribe/synthesize/audio), `speaking.py` (speaking lessons, sessions, Listen-and-Repeat, Guided Conversation text/voice + TTS, and Roleplay Assessment via `STTManager`, `TTSManager`, `OllamaClient`, and `speech_evaluator`, zero direct provider imports). `schemas/`: strict request models, response models.
 
 ## Frontend (`frontend/`)
-Static page, no framework. Module list, item list and chat UI are generated from API data. Model output rendered with text nodes only (small safe renderer for code fences/inline code). Solved toggle shown for modules with `has_solved_flag`; evaluation panel and retry/next for interview.
+Static page, no framework. Module list, item list and chat UI are generated from API data. Model output rendered with text nodes only (small safe renderer for code fences/inline code). Solved toggle shown for modules with `has_solved_flag`; evaluation panel and retry/next for interview. `#view-speaking` provides tabs for `english_speaking_tutor` (`Listen & Repeat`, `Guided Conversation`, `Roleplay Assessment`) and `Speech Diagnostics` using browser `MediaRecorder`, HTML5 `<audio>`, and `window.speechSynthesis` fallback for `mode: "browser"`.
 
 ## Flow
-skills.yaml -> loader -> Module objects (startup). Chat request -> validate (pydantic) -> session lookup -> state update (solved from request) -> build prompt -> Ollama -> validate -> store history -> response.
+skills.yaml -> loader -> Module objects (startup). Chat request -> validate (pydantic) -> session lookup -> state update (solved from request) -> build prompt -> Ollama -> validate -> store history -> response. Speaking repeat -> upload audio -> FFmpeg normalize (16 kHz mono WAV) -> STTManager -> `speech_evaluator` (`difflib`) -> feedback & backend progress. Speaking conversation/assess -> optional STT -> prompt_builder -> Ollama -> validator -> backend threshold / TTSManager.
 
 ## API
 GET /api/health, GET /api/modules, GET /api/modules/{id}/items, POST /api/sessions, GET /api/sessions/{id}, POST /api/sessions/{id}/chat, PATCH /api/sessions/{id}/state, POST /api/sessions/{id}/clear, DELETE /api/sessions/{id}.
+Speaking API (`app/api/speaking.py`): GET /api/modules/english_speaking_tutor/lessons, GET /api/modules/english_speaking_tutor/lessons/{lesson_id}, POST /api/speaking/sessions, GET /api/speaking/sessions/{id}, PATCH /api/speaking/sessions/{id}, POST /api/speaking/sessions/{id}/repeat, POST /api/speaking/sessions/{id}/conversation, POST /api/speaking/sessions/{id}/assess, DELETE /api/speaking/sessions/{id}.
 
 ## Speech Subsystem (`app/speech/` & `config/speech.yaml`)
 - `config/speech.yaml` + `load_speech_settings()` (`app/config_loader.py`): validates STT (`faster_whisper` | `whisper_cpp`), TTS (`kokoro` | `piper` | `browser`), and audio limits (`16000 Hz`, mono, max 60s / 15 MB, temp/cache dirs inside repo).
