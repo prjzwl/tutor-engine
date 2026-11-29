@@ -16,13 +16,17 @@
 
 ## Iteration 2 (`MASTERPROMPT2.md`)
 
-**Stage:** Phase 2 complete — modular speech interfaces, provider adapters/managers, `config/speech.yaml`, audio utils, transcript evaluator, `setup_models.py`, and `/api/speech/*` endpoints implemented and verified.
+**Stage:** Phase 3 complete — all speech Python dependencies installed (CPU-only PyTorch), `whisper.cpp` compiled, all models downloaded, and all 4 STT/TTS adapters verified offline.
 
-**Verified (Phase 1 & 2):**
-- Baseline `build_context()` loads existing `socratic_coding_tutor` and `interview_prep`.
-- `load_speech_settings()` validates `config/speech.yaml` with `extra="forbid"` and path containment checks.
-- `evaluate_repeat()` verified on exact match, contractions (`I'm` -> `I am`), missing words, extra words, substitutions, and empty transcripts.
-- FastAPI ASGI checks verified: `/api/health`, `/api/modules`, `/api/speech/health`, `/api/speech/providers`, `/api/speech/audio/*` validation/404, empty `/api/speech/transcribe` rejection (400), and graceful startup without downloaded models.
-- `uv` bootstrapped in `/tmp/uv-tool-venv` and `python-multipart` added to `pyproject.toml`/`uv.lock` for FastAPI file uploads.
+**Verified (Phase 3):**
+- `uv sync` installed `torch==2.15.0+cpu` (no CUDA/NVIDIA packages), `faster-whisper==1.2.1`, `av==16.1.0`, `kokoro==0.9.4`, `misaki==0.9.4`, `en-core-web-sm==3.8.0`, `espeakng-loader==0.2.4`, `piper-tts==1.8.0`, `soundfile==0.14.0`, `huggingface-hub==2.5.0`.
+- `whisper.cpp` cloned to `tools/whisper.cpp` and compiled (`gcc` 15.3 + CMake Release) -> `tools/whisper.cpp/build/bin/whisper-cli` (82 MB directory).
+- Models downloaded via `setup_models.py --all` (and re-run idempotently without re-downloading):
+  - `models/stt/faster-whisper/small.en` (464 MB / 463.58 MiB)
+  - `models/stt/whisper-cpp/ggml-medium-32-2.en.bin` (758 MB / 757.23 MiB)
+  - `models/tts/kokoro/` (`config.json`, `kokoro-v1_0.pth`, `voices/af_heart.pt` — 313 MB / 312.56 MiB)
+  - `models/tts/piper/` (`en_US-lessac-medium.onnx`, `.onnx.json`, `MODEL_CARD` — 61 MB / 60.28 MiB)
+- Offline smoke tests (`"Hello, my name is John."`): Kokoro 1350 ms, Piper 121 ms, faster-whisper 3519 ms, whisper.cpp 19946 ms — all succeeded offline inside sandbox.
+- Note: host system binary `espeak-ng` is missing (no root install run); `espeakng-loader` inside `.venv` handled Kokoro G2P fallback offline, and `sudo zypper install -y espeak-ng` is documented.
 
-**Next recommended action:** Execute Phase 3 (install `faster-whisper`, `kokoro`, `piper-tts`, `soundfile`, `huggingface-hub` with CPU-only PyTorch; clone and build `whisper.cpp`; download models; check `espeak-ng`; smoke-test all 4 adapters).
+**Next recommended action:** Execute Phase 4 (`skill_loader` `speaking` kind, `skills/english_speaking_tutor/` YAML lessons/scenarios, `config/skills.yaml` registration, and `/api/speaking/*` Listen-and-Repeat backend).

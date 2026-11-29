@@ -15,7 +15,7 @@
 
 - [x] Phase 1: Repository inspection, baseline verification (`socratic_coding_tutor`, `interview_prep`), and continuity planning
 - [x] Phase 2: Modular speech architecture (`app/speech/`), `config/speech.yaml`, strict config validation, `audio_utils`, `speech_evaluator`, `setup_models.py`, `/api/speech/*` endpoints
-- [ ] Phase 3: Install Python speech dependencies via `uv` (CPU PyTorch), clone & build `whisper.cpp`, download STT/TTS models, verify `espeak-ng` and smoke-test all 4 adapters
+- [x] Phase 3: Install Python speech dependencies via `uv` (CPU PyTorch), clone & build `whisper.cpp`, download STT/TTS models, verify `espeak-ng` and smoke-test all 4 adapters
 - [ ] Phase 4: Extend `skill_loader` for `speaking`, create `skills/english_speaking_tutor/` YAML content, register module, implement Listen & Repeat `/api/speaking/*` workflow
 - [ ] Phase 5: Run real STT & TTS provider comparison tests and document results in `SPEECH_PROVIDERS.md`
 - [ ] Phase 6: Guided Conversation & Independent Roleplay Assessment (Ollama prompt/validator integration, voice+text conversation, backend-controlled progression/assessment)

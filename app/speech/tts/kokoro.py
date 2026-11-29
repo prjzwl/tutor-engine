@@ -70,8 +70,12 @@ class KokoroProvider(TTSProvider):
 
         try:
             device = "cpu" if self._cfg.device == "auto" else self._cfg.device
-            kmodel = KModel(config=str(files["config"]), model=str(files["model"])).to(device).eval()
-            pipeline = KPipeline(lang_code=self._cfg.lang_code, model=kmodel, repo_id=None)
+            kmodel = (
+                KModel(repo_id="hexgrad/Kokoro-82M", config=str(files["config"]), model=str(files["model"]))
+                .to(device)
+                .eval()
+            )
+            pipeline = KPipeline(lang_code=self._cfg.lang_code, model=kmodel, repo_id="hexgrad/Kokoro-82M")
             voice_tensor = torch.load(str(files["voice"]), map_location=device, weights_only=True)
             self._pipeline = pipeline
             self._voice_tensor = voice_tensor

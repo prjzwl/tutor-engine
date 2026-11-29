@@ -7,3 +7,4 @@
 - Raised `llm.request_timeout` to 300 s for CPU-only models.
 - Iteration 2 Phase 1: Added `MASTERPROMPT2.md` and initialized Iteration 2 continuity plan.
 - Iteration 2 Phase 2: Added modular speech subsystem (`app/speech/`), `config/speech.yaml`, strict speech config validation, `audio_utils`, `speech_evaluator`, `setup_models.py`, `/api/speech/*` endpoints, and `python-multipart` in `pyproject.toml`.
+- Iteration 2 Phase 3: Installed speech packages in `.venv` (`torch+cpu`, `faster-whisper`, `av<17`, `kokoro`, `misaki[en]`, `en-core-web-sm`, `piper-tts`, `soundfile`, `huggingface-hub`), built `tools/whisper.cpp`, downloaded all configured STT/TTS models, passed `repo_id` explicitly in `KokoroProvider`, and smoke-tested all 4 adapters offline.
