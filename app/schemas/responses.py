@@ -159,3 +159,32 @@ class SpeakingSessionOut(BaseModel):
 class RepeatTurnOut(BaseModel):
     feedback: RepeatFeedbackOut
     session: SpeakingSessionOut
+
+
+class SpeakingConversationTurnOut(BaseModel):
+    user_transcript: str | None = None
+    user_message: str
+    reply: str
+    correction: str = ""
+    explanation: str = ""
+    hint: str = ""
+    turn_count: int
+    stt: TranscribeOut | None = None
+    tts: SynthesizeOut | None = None
+    tts_error: str | None = None
+    session: SpeakingSessionOut
+
+
+class SpeakingAssessmentOut(BaseModel):
+    score: int
+    passed: bool
+    threshold: int
+    breakdown: dict[str, int]
+    mistakes: list[str]
+    corrected_sentences: list[str]
+    better_alternatives: list[str]
+    useful_vocabulary: list[str]
+    practice_suggestions: list[str]
+    summary: str
+    disclaimer: str
+    session: SpeakingSessionOut

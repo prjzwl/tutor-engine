@@ -16,17 +16,12 @@
 
 ## Iteration 2 (`MASTERPROMPT2.md`)
 
-**Stage:** Phase 5 complete — real TTS and STT provider comparison benchmarked and YAML provider switching verified.
+**Stage:** Phase 6 complete — Guided Conversation and Independent Roleplay Assessment implemented and verified live against Ollama (`qwen2.5:3b`) + Kokoro + faster-whisper.
 
-**Verified (Phase 5):**
-- Benchmarked Kokoro (`af_heart`, 24 kHz) vs Piper (`en_US-lessac-medium`, 22.05 kHz) across 3 lesson sentences at speeds `1.0` and `0.85` plus disk-cache hit check (`0 ms`).
-  - Kokoro: 6573 ms cold load, 1278–1731 ms synthesis, valid speed slowdown.
-  - Piper: 404 ms cold load, 82–143 ms synthesis, valid speed slowdown.
-  - Browser TTS: explicit `{mode: "browser", language: "en-US", rate: 0.9}` verified.
-- Benchmarked `faster_whisper` (`small.en`, CPU `int8`) vs `whisper_cpp` (`ggml-medium-32-2.en.bin`, 4 threads) on all 6 generated WAV samples (3 Kokoro + 3 Piper, normalized to 16 kHz mono):
-  - `faster_whisper`: 738 ms load, 3216–3451 ms per clip, 6/6 exact transcripts.
-  - `whisper_cpp`: 0 ms persistent load (subprocess), 15437–16475 ms per clip, 6/6 exact transcripts.
-- Verified YAML-only provider switching via `SPEECH_CONFIG_PATH` (`whisper_cpp` + `piper`) with zero Python edits.
-- Documented real metrics, caveats (synthetic clips vs live mic speech), model paths/sizes, and licences in `SPEECH_PROVIDERS.md`.
+**Verified (Phase 6):**
+- Offline prompt/validator/API error checks passed: `build_messages()` mode-filtered examples and output specs, `parse_speaking_turn()` JSON parsing + plain-text fallback + leak replacement, `parse_speaking_assessment()` + 5-criterion `speaking_final_score()` + backend threshold enforcement, 400 guards for `/conversation` on `listen_repeat` and `/assess` with zero user turns.
+- Live Ollama (`qwen2.5:3b`) end-to-end verification passed:
+  - Guided Conversation (`conv_ordering_food`): text turn returned contextual reply + Kokoro WAV audio (`2216 ms`); voice upload turn transcribed `"Can I see the menu, please?"` via `faster_whisper` -> contextual Ollama reply -> Kokoro WAV.
+  - Independent Roleplay (`roleplay_shopkeeper`): in-character reply -> `/assess` returned 5-criterion rubric breakdown, backend-computed `score: 90`, `passed: True` (`threshold: 70`), `mistakes`, `useful_vocabulary`, `summary`, and non-pronunciation disclaimer.
 
-**Next recommended action:** Execute Phase 6 (Guided Conversation & Independent Roleplay Assessment via `prompt_builder.py`, `response_validator.py`, `/api/speaking/sessions/{id}/conversation`, and `/api/speaking/sessions/{id}/assess`).
+**Next recommended action:** Execute Phase 7 (frontend `#view-speaking` UI for Listen & Repeat, Guided Conversation, Roleplay Assessment, and Speech Diagnostics; full end-to-end live server check across all 3 modules; `README.md`, `SKILL_LOADING_GUIDE.md`, and final `.agents/` docs).

@@ -42,7 +42,7 @@ class RawEvaluation(BaseModel):
         return [] if v is None else v
 
 
-def parse_evaluation(raw: str) -> RawEvaluation:
+def _extract_json_dict(raw: str) -> dict:
     text = raw.strip()
     if text.startswith("```"):
         text = re.sub(r"^```[a-zA-Z]*\s*|\s*```$", "", text).strip()
@@ -58,6 +58,11 @@ def parse_evaluation(raw: str) -> RawEvaluation:
             raise InvalidModelOutput(f"model output is not valid JSON: {exc}") from exc
     if not isinstance(data, dict):
         raise InvalidModelOutput("model JSON is not an object")
+    return data
+
+
+def parse_evaluation(raw: str) -> RawEvaluation:
+    data = _extract_json_dict(raw)
     try:
         return RawEvaluation.model_validate(data)
     except ValidationError as exc:
@@ -89,16 +94,107 @@ def code_lines(reply: str) -> int:
     return sum(len([ln for ln in block.splitlines() if ln.strip()]) for block in _FENCE_RE.findall(reply))
 
 
+def has_prompt_leak(reply: str, internal_strings: list[str]) -> bool:
+    lowered = reply.lower()
+    return any(marker.lower() in lowered for marker in SECTION_MARKERS) or any(
+        s and s.lower() in lowered for s in internal_strings
+    )
+
+
 def check_tutor_reply(module: Module, solved: bool, reply: str, internal_strings: list[str]) -> list[str]:
     """Return a list of violations (empty when the reply is acceptable)."""
     problems: list[str] = []
-    lowered = reply.lower()
-    if any(marker.lower() in lowered for marker in SECTION_MARKERS) or any(
-        s and s.lower() in lowered for s in internal_strings
-    ):
+    if has_prompt_leak(reply, internal_strings):
         problems.append("leak")
     limit = module.config.enforcement.max_code_lines_unsolved
     if limit is not None and module.config.session.use_solved_flag and not solved:
         if code_lines(reply) > limit:
             problems.append("code")
     return problems
+
+
+class SpeakingTurnReply(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    reply: str = Field(min_length=1)
+    correction: str = ""
+    explanation: str = ""
+    hint: str = ""
+
+    @field_validator("correction", "explanation", "hint", mode="before")
+    @classmethod
+    def _none_to_str(cls, v):
+        return "" if v is None else str(v).strip()
+
+
+def parse_speaking_turn(raw: str, internal_strings: list[str] | None = None) -> SpeakingTurnReply:
+    """Parse guided conversation JSON; fall back cleanly to plain text if valid non-JSON."""
+    parsed: SpeakingTurnReply
+    try:
+        data = _extract_json_dict(raw)
+        parsed = SpeakingTurnReply.model_validate(data)
+    except (InvalidModelOutput, ValidationError):
+        plain = raw.strip()
+        if not plain:
+            plain = "Could you please repeat that in a simple sentence?"
+        parsed = SpeakingTurnReply(reply=plain)
+
+    joined = " ".join([parsed.reply, parsed.correction, parsed.explanation, parsed.hint])
+    if has_prompt_leak(joined, internal_strings or []):
+        return SpeakingTurnReply(
+            reply="Let's stay focused on our English conversation practice. What would you like to say next?"
+        )
+    return parsed
+
+
+class SpeakingBreakdown(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    grammar: float = Field(ge=0, le=100)
+    vocabulary: float = Field(ge=0, le=100)
+    sentence_construction: float = Field(ge=0, le=100)
+    relevance: float = Field(ge=0, le=100)
+    communication_effectiveness: float = Field(ge=0, le=100)
+
+
+class RawSpeakingAssessment(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    breakdown: SpeakingBreakdown
+    mistakes: list[str] = []
+    corrected_sentences: list[str] = []
+    better_alternatives: list[str] = []
+    useful_vocabulary: list[str] = []
+    practice_suggestions: list[str] = []
+    summary: str = Field(min_length=1)
+
+    @field_validator(
+        "mistakes",
+        "corrected_sentences",
+        "better_alternatives",
+        "useful_vocabulary",
+        "practice_suggestions",
+        mode="before",
+    )
+    @classmethod
+    def _none_to_str_list(cls, v):
+        return [] if v is None else [str(x) for x in v if x]
+
+
+def parse_speaking_assessment(raw: str) -> RawSpeakingAssessment:
+    data = _extract_json_dict(raw)
+    try:
+        return RawSpeakingAssessment.model_validate(data)
+    except ValidationError as exc:
+        raise InvalidModelOutput(
+            f"speaking assessment schema invalid: {exc.error_count()} error(s): {exc.errors()[0]['loc']}"
+        ) from exc
+
+
+def speaking_final_score(ev: RawSpeakingAssessment) -> int:
+    b = ev.breakdown
+    value = (
+        b.grammar
+        + b.vocabulary
+        + b.sentence_construction
+        + b.relevance
+        + b.communication_effectiveness
+    ) / 5.0
+    return int(round(max(0.0, min(100.0, value))))

@@ -2,28 +2,50 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 
+from app.api.speech import tts_result_to_out
 from app.deps import AppContext, get_ctx, get_module, get_session
+from app.llm_manager import LLMBadResponse
+from app.policy_engine import looks_suspicious
+from app.prompt_builder import build_messages
+from app.response_validator import (
+    InvalidModelOutput,
+    is_accepted,
+    parse_speaking_assessment,
+    parse_speaking_turn,
+    speaking_final_score,
+)
 from app.schemas.requests import CreateSpeakingSessionRequest, SpeakingStateUpdateRequest
 from app.schemas.responses import (
     MessageOut,
     RepeatFeedbackOut,
     RepeatTurnOut,
+    SpeakingAssessmentOut,
+    SpeakingConversationTurnOut,
     SpeakingLessonsOut,
     SpeakingSessionOut,
+    SynthesizeOut,
+    TranscribeOut,
     WordDiffOut,
 )
 from app.session_manager import Session
 from app.skill_loader import Module
 from app.speech.audio_utils import prepare_audio_wav
+from app.speech.errors import SpeechError
 from app.speech.speech_evaluator import evaluate_repeat
 from app.speech.stt.base import STTResult
 
+log = logging.getLogger("speaking")
 router = APIRouter(tags=["speaking"])
 SPEAKING_MODULE_ID = "english_speaking_tutor"
+ASSESSMENT_DISCLAIMER = (
+    "Assessment evaluates grammar, vocabulary, sentence construction, relevance, and communication "
+    "effectiveness from your conversation text. It does not measure pronunciation or accent quality."
+)
 
 
 def _get_speaking_module(ctx: AppContext) -> Module:
@@ -71,6 +93,45 @@ def _speaking_session_out(session: Session, module: Module, lesson: dict[str, An
 def _transcribe_upload(ctx: AppContext, raw_bytes: bytes, content_type: str | None) -> STTResult:
     with prepare_audio_wav(raw_bytes, content_type, ctx.speech_settings.audio) as wav_path:
         return ctx.stt.transcribe(wav_path)
+
+
+def _stt_to_out(res: STTResult) -> TranscribeOut:
+    return TranscribeOut(
+        text=res.text,
+        language=res.language,
+        duration=res.duration,
+        provider=res.provider,
+        model=res.model,
+        processing_time_ms=res.processing_time_ms,
+    )
+
+
+async def _extract_turn_input(
+    ctx: AppContext,
+    message: str | None,
+    audio: UploadFile | None,
+) -> tuple[str, TranscribeOut | None]:
+    stt_out: TranscribeOut | None = None
+    transcript = ""
+    if audio is not None and (audio.filename or audio.size):
+        max_bytes = ctx.speech_settings.audio.max_upload_size_mb * 1024 * 1024
+        raw_bytes = await audio.read(max_bytes + 1)
+        stt_res = await asyncio.to_thread(_transcribe_upload, ctx, raw_bytes, audio.content_type)
+        stt_out = _stt_to_out(stt_res)
+        transcript = stt_res.text.strip()
+
+    typed = (message or "").strip()
+    if transcript and typed:
+        combined = f"{transcript}\n{typed}"
+    else:
+        combined = transcript or typed
+
+    if len(combined) > ctx.settings.sessions.max_message_chars:
+        raise HTTPException(
+            413,
+            f"Message too long (max {ctx.settings.sessions.max_message_chars} characters)",
+        )
+    return combined, stt_out
 
 
 @router.get("/api/modules/english_speaking_tutor/lessons", response_model=SpeakingLessonsOut)
@@ -246,6 +307,185 @@ async def submit_repeat_attempt(
         session.busy = False
 
     return RepeatTurnOut(feedback=fb, session=_speaking_session_out(session, module, lesson))
+
+
+@router.post("/api/speaking/sessions/{session_id}/conversation", response_model=SpeakingConversationTurnOut)
+async def submit_conversation_turn(
+    session_id: str,
+    message: str | None = Form(None),
+    audio: UploadFile | None = File(None),
+    hint: bool = Form(False),
+    synthesize_reply: bool = Form(True),
+    ctx: AppContext = Depends(get_ctx),
+) -> SpeakingConversationTurnOut:
+    session, module, lesson = _get_speaking_session(ctx, session_id)
+    mode = str(lesson.get("mode", ""))
+    if mode not in ("guided_conversation", "roleplay_assessment"):
+        raise HTTPException(400, "Conversation turns are only supported for guided_conversation and roleplay_assessment")
+    if session.busy:
+        raise HTTPException(409, "A request is already in progress for this session")
+    assert session.speaking_state is not None
+
+    session.busy = True
+    try:
+        user_text, stt_out = await _extract_turn_input(ctx, message, audio)
+        if not user_text:
+            if hint:
+                user_text = "Please give me a short hint for what I can say next in this situation."
+            else:
+                raise HTTPException(422, "Provide a spoken audio recording or a non-empty text message")
+
+        history = ctx.sessions.recent(session)
+        prompt_text = (
+            f"{user_text}\n[Note: the student asked for a simple hint.]"
+            if hint and "hint" not in user_text.lower()
+            else user_text
+        )
+        messages = build_messages(
+            module,
+            ctx.policies,
+            session,
+            history,
+            prompt_text,
+            looks_suspicious(user_text),
+            speaking_action="turn",
+        )
+        raw_reply = await ctx.llm.chat(messages, json_mode=True)
+        parsed = parse_speaking_turn(raw_reply, [ctx.settings.model.base_url])
+
+        ctx.sessions.append(session, "user", user_text)
+        ctx.sessions.append(session, "assistant", parsed.reply)
+        session.speaking_state["turn_count"] = int(session.speaking_state.get("turn_count", 0)) + 1
+        session.attempts += 1
+        if mode == "guided_conversation" and session.speaking_state["turn_count"] >= 3:
+            session.speaking_state["completed"] = True
+
+        tts_out: SynthesizeOut | None = None
+        tts_error: str | None = None
+        if synthesize_reply:
+            try:
+                tts_res = await asyncio.to_thread(ctx.tts.synthesize, parsed.reply)
+                tts_out = tts_result_to_out(tts_res)
+            except SpeechError as exc:
+                log.warning("Conversation TTS failed: %s", exc)
+                tts_error = exc.public_message
+    finally:
+        session.busy = False
+
+    return SpeakingConversationTurnOut(
+        user_transcript=stt_out.text if stt_out else None,
+        user_message=user_text,
+        reply=parsed.reply,
+        correction=parsed.correction,
+        explanation=parsed.explanation,
+        hint=parsed.hint,
+        turn_count=int(session.speaking_state["turn_count"]),
+        stt=stt_out,
+        tts=tts_out,
+        tts_error=tts_error,
+        session=_speaking_session_out(session, module, lesson),
+    )
+
+
+@router.post("/api/speaking/sessions/{session_id}/assess", response_model=SpeakingAssessmentOut)
+async def assess_speaking_session(
+    session_id: str,
+    message: str | None = Form(None),
+    audio: UploadFile | None = File(None),
+    ctx: AppContext = Depends(get_ctx),
+) -> SpeakingAssessmentOut:
+    session, module, lesson = _get_speaking_session(ctx, session_id)
+    mode = str(lesson.get("mode", ""))
+    if mode not in ("guided_conversation", "roleplay_assessment"):
+        raise HTTPException(400, "Assessment is only supported for conversation and roleplay lessons")
+    if session.busy:
+        raise HTTPException(409, "A request is already in progress for this session")
+    assert session.speaking_state is not None
+
+    speaking_cfg = module.config.speaking
+    assert speaking_cfg is not None
+    threshold = speaking_cfg.roleplay_pass_threshold
+
+    session.busy = True
+    try:
+        user_text, _stt_out = await _extract_turn_input(ctx, message, audio)
+        if user_text:
+            ctx.sessions.append(session, "user", user_text)
+            session.speaking_state["turn_count"] = int(session.speaking_state.get("turn_count", 0)) + 1
+
+        user_turns = [m for m in session.history if m.get("role") == "user"]
+        if not user_turns:
+            raise HTTPException(400, "Speak or send at least one message before requesting an assessment")
+
+        history = ctx.sessions.recent(session)
+        assess_prompt = (
+            "Please evaluate the student's English performance across the conversation turns above "
+            "and return the structured JSON assessment."
+        )
+        messages = build_messages(
+            module,
+            ctx.policies,
+            session,
+            history,
+            assess_prompt,
+            suspicious=False,
+            speaking_action="assess",
+        )
+        raw = await ctx.llm.chat(messages, json_mode=True)
+        try:
+            parsed = parse_speaking_assessment(raw)
+        except InvalidModelOutput as first_err:
+            log.warning("Invalid speaking assessment (%s); retrying once", first_err)
+            retry = messages + [
+                {"role": "assistant", "content": raw},
+                {
+                    "role": "user",
+                    "content": (
+                        "[application note: that was not valid. Reply with ONLY one JSON object containing "
+                        "breakdown (grammar, vocabulary, sentence_construction, relevance, "
+                        "communication_effectiveness from 0-100), mistakes, corrected_sentences, "
+                        "better_alternatives, useful_vocabulary, practice_suggestions, and summary.]"
+                    ),
+                },
+            ]
+            raw = await ctx.llm.chat(retry, json_mode=True)
+            try:
+                parsed = parse_speaking_assessment(raw)
+            except InvalidModelOutput as exc:
+                log.error("Speaking assessment rejected after retry: %s", exc)
+                raise LLMBadResponse(f"speaking assessment invalid after retry: {exc}") from exc
+
+        score = speaking_final_score(parsed)
+        passed = is_accepted(score, threshold)
+        breakdown_int = {
+            "grammar": int(round(parsed.breakdown.grammar)),
+            "vocabulary": int(round(parsed.breakdown.vocabulary)),
+            "sentence_construction": int(round(parsed.breakdown.sentence_construction)),
+            "relevance": int(round(parsed.breakdown.relevance)),
+            "communication_effectiveness": int(round(parsed.breakdown.communication_effectiveness)),
+        }
+        assessment_data = {
+            "score": score,
+            "passed": passed,
+            "threshold": threshold,
+            "breakdown": breakdown_int,
+            "mistakes": parsed.mistakes,
+            "corrected_sentences": parsed.corrected_sentences,
+            "better_alternatives": parsed.better_alternatives,
+            "useful_vocabulary": parsed.useful_vocabulary,
+            "practice_suggestions": parsed.practice_suggestions,
+            "summary": parsed.summary,
+            "disclaimer": ASSESSMENT_DISCLAIMER,
+        }
+        session.speaking_state["last_assessment"] = assessment_data
+        session.speaking_state["completed"] = passed
+    finally:
+        session.busy = False
+
+    return SpeakingAssessmentOut(
+        **assessment_data,
+        session=_speaking_session_out(session, module, lesson),
+    )
 
 
 @router.delete("/api/speaking/sessions/{session_id}", status_code=204)
