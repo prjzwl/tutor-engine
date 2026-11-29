@@ -248,3 +248,76 @@ def load_speech_settings() -> SpeechSettings:
         return SpeechSettings.model_validate(raw)
     except ValidationError as exc:
         raise ConfigError(f"Invalid speech configuration in {cfg_path}:\n{exc}") from exc
+
+
+class OllamaProviderConfig(_Strict):
+    enabled: bool = True
+    label: str = Field("Local AI — Ollama", min_length=1)
+    base_url: str = Field("http://localhost:11434", min_length=1)
+    model: str = Field("qwen2.5:3b", min_length=1)
+    context_length: int = Field(8192, gt=0)
+    temperature: float = Field(0.2, ge=0, le=2)
+    max_output_tokens: int = Field(1024, gt=0)
+    request_timeout: float = Field(300, gt=0)
+    retry_attempts: int = Field(1, ge=0, le=5)
+
+
+class GeminiProviderConfig(_Strict):
+    enabled: bool = True
+    label: str = Field("Google AI — Gemini", min_length=1)
+    api_base_url: str = Field("https://generativelanguage.googleapis.com/v1beta", min_length=1)
+    api_key_env: str = Field("GEMINI_API_KEY", min_length=1)
+    model: str = Field("gemini-3.8-flash", min_length=1)
+    temperature: float = Field(0.2, ge=0, le=2)
+    max_output_tokens: int = Field(1024, gt=0)
+    request_timeout: float = Field(60, gt=0)
+    retry_attempts: int = Field(1, ge=0, le=5)
+
+
+class AIProvidersSection(_Strict):
+    ollama: OllamaProviderConfig = OllamaProviderConfig()
+    gemini: GeminiProviderConfig = GeminiProviderConfig()
+
+
+class AISessionSection(_Strict):
+    allow_provider_selection: bool = True
+    pin_provider_on_session_start: bool = True
+
+
+class AISettings(_Strict):
+    default_provider: Literal["ollama", "gemini"] = "ollama"
+    providers: AIProvidersSection = AIProvidersSection()
+    session: AISessionSection = AISessionSection()
+
+    @model_validator(mode="after")
+    def _default_provider_enabled(self) -> "AISettings":
+        cfg = getattr(self.providers, self.default_provider)
+        if not cfg.enabled:
+            raise ValueError(f"default_provider '{self.default_provider}' is disabled in config/ai.yaml")
+        return self
+
+
+def load_ai_settings() -> AISettings:
+    """Load and validate config/ai.yaml (backend only)."""
+    load_dotenv(BASE_DIR / ".env")
+    cfg_path = Path(os.environ.get("AI_CONFIG_PATH", "config/ai.yaml"))
+    if not cfg_path.is_absolute():
+        cfg_path = BASE_DIR / cfg_path
+    raw = read_yaml(cfg_path)
+
+    try:
+        providers = raw.setdefault("providers", {})
+        if isinstance(providers.get("ollama"), dict):
+            if os.environ.get("OLLAMA_MODEL"):
+                providers["ollama"]["model"] = os.environ["OLLAMA_MODEL"]
+            if os.environ.get("OLLAMA_BASE_URL"):
+                providers["ollama"]["base_url"] = os.environ["OLLAMA_BASE_URL"]
+        if isinstance(providers.get("gemini"), dict) and os.environ.get("GEMINI_MODEL"):
+            providers["gemini"]["model"] = os.environ["GEMINI_MODEL"]
+    except TypeError:
+        pass
+
+    try:
+        return AISettings.model_validate(raw)
+    except ValidationError as exc:
+        raise ConfigError(f"Invalid AI configuration in {cfg_path}:\n{exc}") from exc

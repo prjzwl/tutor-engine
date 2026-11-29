@@ -33,3 +33,17 @@
 - Browser UI mic recording and Indian English live speech accuracy were verified via API + FFmpeg + synthetic TTS audio; interactive click-through with a real microphone in a browser remains for manual user testing.
 
 **Next recommended action:** Open `http://127.0.0.1:8000` in a browser after starting `.venv/bin/python -m app.main`, test microphone recording on **Listen & Repeat** and **Speech Diagnostics**, and optionally compare `whisper_cpp` / `piper` via `config/speech.yaml`.
+
+---
+
+## Iteration 3 (Runtime AI Provider Selection — Ollama & Google Gemini)
+
+**Stage:** Phase A complete — `config/ai.yaml`, `.env.example`, gitignored `.env` placeholder, `AISettings`, `app/llm/` provider interface, `OllamaProvider`, `GeminiProvider`, and `LLMManager` implemented and verified.
+
+**Verified (Phase A):**
+- `.env` confirmed gitignored (`git status` excludes it); contains `GEMINI_API_KEY=YOUR_GEMINI_API_KEY_HERE`.
+- `load_ai_settings()` validates `config/ai.yaml` (`default_provider: ollama`, `gemini` model `gemini-3.8-flash`).
+- `GeminiProvider`: placeholder detection (`configured=False, available=False`, zero network call), `_convert_messages` (system instruction + model-first guard + alternating turns), mocked HTTP 200 (with `thought: true` filtering)/401/429, no key leakage in errors.
+- `LLMManager`: strict no-fallback check (`chat("gemini", ...)` fails with `LLMUnavailable` while Ollama is healthy) + live `OllamaProvider` check against `qwen2.5:3b` (`Ready.`, `"Ok"`).
+
+**Next recommended action:** Execute Phase B (session pinning, `/api/ai/providers` & `/api/ai/health`, update `/api/sessions`, `/api/chat`, `/api/speaking/*`, and verify multi-session Ollama/Gemini behavior).

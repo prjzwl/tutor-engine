@@ -1,0 +1,33 @@
+# Runtime AI / LLM provider configuration (backend only).
+# Set your Gemini API key in .env (GEMINI_API_KEY=...) — never commit .env to Git.
+
+default_provider: ollama
+
+providers:
+  ollama:
+    enabled: true
+    label: "Local AI — Ollama"
+    base_url: http://localhost:11434
+    model: qwen2.5:3b
+    context_length: 8192
+    temperature: 0.2
+    max_output_tokens: 1024
+    request_timeout: 300
+    retry_attempts: 1
+
+  gemini:
+    enabled: true
+    label: "Google AI — Gemini"
+    api_base_url: https://generativelanguage.googleapis.com/v1beta
+    api_key_env: GEMINI_API_KEY
+    # Verified current stable Gemini API model IDs (ai.google.dev/gemini-api/docs/models):
+    # gemini-3.8-flash (recommended), gemini-3.5-flash-lite (lightweight)
+    model: gemini-3.8-flash
+    temperature: 0.2
+    max_output_tokens: 1024
+    request_timeout: 60
+    retry_attempts: 1
+
+session:
+  allow_provider_selection: true
+  pin_provider_on_session_start: true
