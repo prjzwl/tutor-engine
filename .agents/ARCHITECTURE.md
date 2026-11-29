@@ -20,3 +20,13 @@ skills.yaml -> loader -> Module objects (startup). Chat request -> validate (pyd
 
 ## API
 GET /api/health, GET /api/modules, GET /api/modules/{id}/items, POST /api/sessions, GET /api/sessions/{id}, POST /api/sessions/{id}/chat, PATCH /api/sessions/{id}/state, POST /api/sessions/{id}/clear, DELETE /api/sessions/{id}.
+
+## Speech Subsystem (`app/speech/` & `config/speech.yaml`)
+- `config/speech.yaml` + `load_speech_settings()` (`app/config_loader.py`): validates STT (`faster_whisper` | `whisper_cpp`), TTS (`kokoro` | `piper` | `browser`), and audio limits (`16000 Hz`, mono, max 60s / 15 MB, temp/cache dirs inside repo).
+- `app/speech/stt/base.py`: `STTProvider` ABC & `STTResult`. Adapters: `faster_whisper.py` (CTranslate2 local-only default, reused instance), `whisper_cpp.py` (safe `subprocess` arg-array execution of `whisper-cli -oj`).
+- `app/speech/tts/base.py`: `TTSProvider` ABC & `TTSResult` (`mode: "audio" | "browser"`). Adapters: `kokoro.py` (local `KModel` + `KPipeline`), `piper.py` (`PiperVoice.load` ONNX), `browser.py` (explicit client speechSynthesis descriptor).
+- `stt_manager.py` & `tts_manager.py`: instantiate only the configured provider, lock inference threads, cache deterministic TTS WAVs under `data/tts_cache/`, fail softly at startup without auto-downloading.
+- `audio_utils.py`: validates MIME/size, probes duration with `ffprobe`, normalizes uploads to 16 kHz mono WAV via `ffmpeg`, cleans up temp files.
+- `speech_evaluator.py`: pure-Python `difflib` word-level matching with contraction normalization and explicit non-pronunciation disclaimer.
+- `model_manager.py` & `setup_models.py`: explicit CLI (`python -m app.speech.setup_models`) to inspect deps and download missing model files into `models/`.
+- `app/api/speech.py`: `GET /api/speech/health`, `GET /api/speech/providers`, `POST /api/speech/transcribe`, `POST /api/speech/synthesize`, `GET /api/speech/audio/{audio_id}`.

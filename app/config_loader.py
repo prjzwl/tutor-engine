@@ -7,7 +7,7 @@ from typing import Literal
 
 import yaml
 from dotenv import load_dotenv
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -125,3 +125,126 @@ def resolve_inside(base: Path, relative: str | Path) -> Path:
     if target != base and not target.is_relative_to(base):
         raise ConfigError(f"Path '{relative}' resolves outside of '{base}'")
     return target
+
+
+def _validate_base_path(value: str) -> str:
+    try:
+        resolve_inside(BASE_DIR, value)
+    except ConfigError as exc:
+        raise ValueError(str(exc)) from exc
+    return value
+
+
+class FasterWhisperConfig(_Strict):
+    model: str = Field("small.en", min_length=1)
+    model_dir: str = Field("models/stt/faster-whisper", min_length=1)
+    device: Literal["cpu", "cuda", "auto"] = "cpu"
+    compute_type: str = Field("int8", min_length=1)
+    language: str = Field("en", min_length=1)
+    beam_size: int = Field(5, ge=1, le=20)
+    local_files_only: bool = True
+
+    @field_validator("model_dir")
+    @classmethod
+    def _valid_dir(cls, v: str) -> str:
+        return _validate_base_path(v)
+
+
+class WhisperCppConfig(_Strict):
+    executable: str = Field("tools/whisper.cpp/build/bin/whisper-cli", min_length=1)
+    model: str = Field("models/stt/whisper-cpp/ggml-medium-32-2.en.bin", min_length=1)
+    language: str = Field("en", min_length=1)
+    threads: int = Field(4, ge=1, le=64)
+    timeout_seconds: float = Field(120, gt=0)
+
+    @field_validator("executable", "model")
+    @classmethod
+    def _valid_paths(cls, v: str) -> str:
+        return _validate_base_path(v)
+
+
+class STTProvidersConfig(_Strict):
+    faster_whisper: FasterWhisperConfig = FasterWhisperConfig()
+    whisper_cpp: WhisperCppConfig = WhisperCppConfig()
+
+
+class STTSection(_Strict):
+    provider: Literal["faster_whisper", "whisper_cpp"] = "faster_whisper"
+    providers: STTProvidersConfig = STTProvidersConfig()
+
+
+class KokoroConfig(_Strict):
+    model_dir: str = Field("models/tts/kokoro", min_length=1)
+    voice: str = Field("af_heart", min_length=1)
+    lang_code: str = Field("a", min_length=1)
+    language: str = Field("en-US", min_length=1)
+    speed: float = Field(1.0, ge=0.5, le=2.0)
+    output_format: Literal["wav"] = "wav"
+    device: Literal["cpu", "cuda", "auto"] = "cpu"
+
+    @field_validator("model_dir")
+    @classmethod
+    def _valid_dir(cls, v: str) -> str:
+        return _validate_base_path(v)
+
+
+class PiperConfig(_Strict):
+    model: str = Field("models/tts/piper/en_US-lessac-medium.onnx", min_length=1)
+    config: str = Field("models/tts/piper/en_US-lessac-medium.onnx.json", min_length=1)
+    speed: float = Field(1.0, ge=0.5, le=2.0)
+    output_format: Literal["wav"] = "wav"
+
+    @field_validator("model", "config")
+    @classmethod
+    def _valid_paths(cls, v: str) -> str:
+        return _validate_base_path(v)
+
+
+class BrowserTTSConfig(_Strict):
+    language: str = Field("en-US", min_length=1)
+    rate: float = Field(0.9, ge=0.5, le=2.0)
+
+
+class TTSProvidersConfig(_Strict):
+    kokoro: KokoroConfig = KokoroConfig()
+    piper: PiperConfig = PiperConfig()
+    browser: BrowserTTSConfig = BrowserTTSConfig()
+
+
+class TTSSection(_Strict):
+    provider: Literal["kokoro", "piper", "browser"] = "kokoro"
+    providers: TTSProvidersConfig = TTSProvidersConfig()
+
+
+class AudioConfig(_Strict):
+    sample_rate: int = Field(16000, ge=8000, le=48000)
+    channels: int = Field(1, ge=1, le=2)
+    max_duration_seconds: int = Field(60, ge=1, le=600)
+    max_upload_size_mb: int = Field(15, ge=1, le=100)
+    temporary_directory: str = Field("data/temp_audio", min_length=1)
+    tts_cache_directory: str = Field("data/tts_cache", min_length=1)
+    delete_after_processing: bool = True
+
+    @field_validator("temporary_directory", "tts_cache_directory")
+    @classmethod
+    def _valid_dirs(cls, v: str) -> str:
+        return _validate_base_path(v)
+
+
+class SpeechSettings(_Strict):
+    stt: STTSection = STTSection()
+    tts: TTSSection = TTSSection()
+    audio: AudioConfig = AudioConfig()
+
+
+def load_speech_settings() -> SpeechSettings:
+    """Load and validate config/speech.yaml (backend only)."""
+    load_dotenv(BASE_DIR / ".env")
+    cfg_path = Path(os.environ.get("SPEECH_CONFIG_PATH", "config/speech.yaml"))
+    if not cfg_path.is_absolute():
+        cfg_path = BASE_DIR / cfg_path
+    raw = read_yaml(cfg_path)
+    try:
+        return SpeechSettings.model_validate(raw)
+    except ValidationError as exc:
+        raise ConfigError(f"Invalid speech configuration in {cfg_path}:\n{exc}") from exc

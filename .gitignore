@@ -15,7 +15,20 @@ __pycache__/
 *.gguf
 *.safetensors
 *.bin
+*.onnx
+*.onnx.json
+*.pth
+*.pt
 .ollama/
+models/
+tools/
+data/
+
+# Audio artifacts
+*.wav
+*.mp3
+*.webm
+*.ogg
 
 # Editors / OS
 .idea/

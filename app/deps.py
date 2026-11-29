@@ -5,21 +5,26 @@ from dataclasses import dataclass
 
 from fastapi import HTTPException, Request
 
-from app.config_loader import Settings
+from app.config_loader import Settings, SpeechSettings
 from app.llm_manager import OllamaClient
 from app.policy_engine import GlobalPolicies
 from app.schemas.responses import EvaluationOut, MessageOut, SessionOut
 from app.session_manager import Session, SessionManager
 from app.skill_loader import Module
+from app.speech.stt_manager import STTManager
+from app.speech.tts_manager import TTSManager
 
 
 @dataclass
 class AppContext:
     settings: Settings
+    speech_settings: SpeechSettings
     modules: dict[str, Module]
     policies: GlobalPolicies
     sessions: SessionManager
     llm: OllamaClient
+    stt: STTManager
+    tts: TTSManager
 
 
 def get_ctx(request: Request) -> AppContext:

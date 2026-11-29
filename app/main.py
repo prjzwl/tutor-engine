@@ -1,6 +1,7 @@
 """FastAPI application entry point."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -10,13 +11,16 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import chat, modules, sessions
-from app.config_loader import BASE_DIR, ConfigError, load_settings
+from app.api import chat, modules, sessions, speech
+from app.config_loader import BASE_DIR, ConfigError, load_settings, load_speech_settings
 from app.deps import AppContext
 from app.llm_manager import LLMError, OllamaClient
 from app.policy_engine import load_global_policies
 from app.session_manager import SessionManager
 from app.skill_loader import load_modules
+from app.speech.errors import SpeechError
+from app.speech.stt_manager import STTManager
+from app.speech.tts_manager import TTSManager
 
 log = logging.getLogger("app")
 FRONTEND_DIR = BASE_DIR / "frontend"
@@ -24,12 +28,16 @@ FRONTEND_DIR = BASE_DIR / "frontend"
 
 def build_context() -> AppContext:
     settings = load_settings()
+    speech_settings = load_speech_settings()
     return AppContext(
         settings=settings,
+        speech_settings=speech_settings,
         modules=load_modules(),
         policies=load_global_policies(settings),
         sessions=SessionManager(settings.sessions),
         llm=OllamaClient(settings),
+        stt=STTManager(speech_settings),
+        tts=TTSManager(speech_settings),
     )
 
 
@@ -48,7 +56,21 @@ async def lifespan(app: FastAPI):
         log.info("Ollama reachable; configured model '%s' is available.", ctx.settings.model.name)
     else:
         log.error("LLM not ready: %s (chat requests will fail until fixed)", detail)
-    yield
+
+    stt_ready = await asyncio.to_thread(ctx.stt.try_startup_load)
+    tts_ready = await asyncio.to_thread(ctx.tts.try_startup_load)
+    log.info(
+        "Speech providers configured -> STT: %s (%s), TTS: %s (%s)",
+        ctx.stt.provider_name,
+        "ready" if stt_ready else "unavailable",
+        ctx.tts.provider_name,
+        "ready" if tts_ready else "unavailable",
+    )
+    try:
+        yield
+    finally:
+        await asyncio.to_thread(ctx.stt.unload)
+        await asyncio.to_thread(ctx.tts.unload)
 
 
 def create_app() -> FastAPI:
@@ -59,9 +81,15 @@ def create_app() -> FastAPI:
         log.error("LLM error: %s", exc)  # internal details only in logs
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.public_message})
 
+    @app.exception_handler(SpeechError)
+    async def speech_error_handler(request: Request, exc: SpeechError) -> JSONResponse:
+        log.error("Speech error: %s", exc)  # internal details only in logs
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.public_message})
+
     app.include_router(modules.router)
     app.include_router(sessions.router)
     app.include_router(chat.router)
+    app.include_router(speech.router)
     app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
     return app
 

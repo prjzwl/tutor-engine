@@ -1,0 +1,54 @@
+# Speech provider and audio pipeline configuration (backend only).
+# Switch providers here and restart the backend to activate changes.
+
+stt:
+  provider: faster_whisper  # faster_whisper | whisper_cpp
+
+  providers:
+    faster_whisper:
+      model: small.en
+      model_dir: models/stt/faster-whisper
+      device: cpu
+      compute_type: int8
+      language: en
+      beam_size: 5
+      local_files_only: true
+
+    whisper_cpp:
+      executable: tools/whisper.cpp/build/bin/whisper-cli
+      model: models/stt/whisper-cpp/ggml-medium-32-2.en.bin
+      language: en
+      threads: 4
+      timeout_seconds: 120
+
+tts:
+  provider: kokoro  # kokoro | piper | browser
+
+  providers:
+    kokoro:
+      model_dir: models/tts/kokoro
+      voice: af_heart
+      lang_code: a
+      language: en-US
+      speed: 1.0
+      output_format: wav
+      device: cpu
+
+    piper:
+      model: models/tts/piper/en_US-lessac-medium.onnx
+      config: models/tts/piper/en_US-lessac-medium.onnx.json
+      speed: 1.0
+      output_format: wav
+
+    browser:
+      language: en-US
+      rate: 0.9
+
+audio:
+  sample_rate: 16000
+  channels: 1
+  max_duration_seconds: 60
+  max_upload_size_mb: 15
+  temporary_directory: data/temp_audio
+  tts_cache_directory: data/tts_cache
+  delete_after_processing: true

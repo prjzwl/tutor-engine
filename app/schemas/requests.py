@@ -39,3 +39,16 @@ class StateUpdateRequest(_Strict):
         if self.solved is None and self.item_id is None:
             raise ValueError("provide 'solved' and/or 'item_id'")
         return self
+
+
+class SynthesizeRequest(_Strict):
+    text: str = Field(min_length=1, max_length=1000)
+    speed: float | None = Field(None, ge=0.5, le=2.0)
+
+    @field_validator("text")
+    @classmethod
+    def _not_blank_text(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("text must not be blank")
+        return v

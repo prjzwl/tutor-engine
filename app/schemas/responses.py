@@ -1,7 +1,7 @@
 """Response schemas (public API surface; no prompts, policies or model settings)."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -59,3 +59,50 @@ class ChatOut(BaseModel):
     reply: str
     solved: bool
     evaluation: EvaluationOut | None = None
+
+
+class SpeechProviderHealthOut(BaseModel):
+    provider: str
+    model_or_voice: str
+    dependency_available: bool
+    model_available: bool
+    loaded: bool
+    error: str | None = None
+
+
+class SpeechHealthOut(BaseModel):
+    stt: SpeechProviderHealthOut
+    tts: SpeechProviderHealthOut
+    ffmpeg_available: bool
+    espeak_ng_available: bool
+
+
+class SpeechProvidersOut(BaseModel):
+    active_stt: str
+    active_stt_model: str
+    available_stt: list[str]
+    active_tts: str
+    active_tts_voice: str
+    available_tts: list[str]
+    storage: dict[str, Any]
+
+
+class TranscribeOut(BaseModel):
+    text: str
+    language: str | None = None
+    duration: float | None = None
+    provider: str
+    model: str
+    processing_time_ms: int
+
+
+class SynthesizeOut(BaseModel):
+    mode: Literal["audio", "browser"]
+    provider: str
+    voice: str | None = None
+    audio_url: str | None = None
+    text: str | None = None
+    language: str | None = None
+    rate: float | None = None
+    cached: bool = False
+    processing_time_ms: int = 0

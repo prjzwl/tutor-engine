@@ -5,3 +5,5 @@
 - Added vanilla frontend, README.md, SKILL_LOADING_GUIDE.md, `.agents/` docs.
 - Strengthened per-request state tag in the user wrapper so the solved flag reliably overrides earlier refusals/permissions in history.
 - Raised `llm.request_timeout` to 300 s for CPU-only models.
+- Iteration 2 Phase 1: Added `MASTERPROMPT2.md` and initialized Iteration 2 continuity plan.
+- Iteration 2 Phase 2: Added modular speech subsystem (`app/speech/`), `config/speech.yaml`, strict speech config validation, `audio_utils`, `speech_evaluator`, `setup_models.py`, `/api/speech/*` endpoints, and `python-multipart` in `pyproject.toml`.

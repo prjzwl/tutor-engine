@@ -16,11 +16,13 @@
 
 ## Iteration 2 (`MASTERPROMPT2.md`)
 
-**Stage:** Phase 1 complete — repository inspected, baseline verified, plan and continuity docs initialized.
+**Stage:** Phase 2 complete — modular speech interfaces, provider adapters/managers, `config/speech.yaml`, audio utils, transcript evaluator, `setup_models.py`, and `/api/speech/*` endpoints implemented and verified.
 
-**Verified (Phase 1):**
-- `.venv/bin/python -c "from app.main import build_context; ctx = build_context(); print(list(ctx.modules))"` returned `['socratic_coding_tutor', 'interview_prep']`.
-- System environment checked: openSUSE Leap 16.0, 8 CPUs, 15 GiB RAM, 239 GiB free disk on `/data/Projects/tutorengine`, Python 3.13.14 in `.venv`, `ffmpeg`, `ffprobe`, `cmake`, `gcc`/`g++` (15.3), `make`, `git`, `curl` present; `uv` and `espeak-ng` absent from system PATH (will bootstrap `uv` in `/tmp` and check `espeak-ng` behavior during Phase 3).
-- Noted pre-existing unstaged changes in `skills/interview_prep/skill.md`, `skills/socratic_coding_tutor/skill.md`, and untracked `skills/*/1skill.md` — left untouched.
+**Verified (Phase 1 & 2):**
+- Baseline `build_context()` loads existing `socratic_coding_tutor` and `interview_prep`.
+- `load_speech_settings()` validates `config/speech.yaml` with `extra="forbid"` and path containment checks.
+- `evaluate_repeat()` verified on exact match, contractions (`I'm` -> `I am`), missing words, extra words, substitutions, and empty transcripts.
+- FastAPI ASGI checks verified: `/api/health`, `/api/modules`, `/api/speech/health`, `/api/speech/providers`, `/api/speech/audio/*` validation/404, empty `/api/speech/transcribe` rejection (400), and graceful startup without downloaded models.
+- `uv` bootstrapped in `/tmp/uv-tool-venv` and `python-multipart` added to `pyproject.toml`/`uv.lock` for FastAPI file uploads.
 
-**Next recommended action:** Execute Phase 2 (modular speech interfaces, managers, `config/speech.yaml`, `audio_utils`, `speech_evaluator`, `setup_models.py`, and `/api/speech/*` endpoints).
+**Next recommended action:** Execute Phase 3 (install `faster-whisper`, `kokoro`, `piper-tts`, `soundfile`, `huggingface-hub` with CPU-only PyTorch; clone and build `whisper.cpp`; download models; check `espeak-ng`; smoke-test all 4 adapters).
