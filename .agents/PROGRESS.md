@@ -16,12 +16,17 @@
 
 ## Iteration 2 (`MASTERPROMPT2.md`)
 
-**Stage:** Phase 4 complete — `english_speaking_tutor` registered, YAML lessons/scenarios created, and Listen-and-Repeat pipeline verified end-to-end (offline, zero LLM calls).
+**Stage:** Phase 5 complete — real TTS and STT provider comparison benchmarked and YAML provider switching verified.
 
-**Verified (Phase 4):**
-- Extended `app/skill_loader.py` for `kind: "speaking"`, `items.content_dir`, `optional_public_fields`, `speaking` config, and recursive non-`reference` YAML loading.
-- Created `skills/english_speaking_tutor/` (`config.yaml`, `skill.md`, `policy.md`, `examples.yaml`) plus 8 YAML items: 3 `listen_repeat` lessons (exact 15 sentences from `MASTERPROMPT2.md` §12), 3 `guided_conversation` scenarios, and 2 `roleplay_assessment` scenarios.
-- Registered `english_speaking_tutor` in `config/skills.yaml`; added `speaking_state` to `Session` (`app/session_manager.py`); implemented `app/api/speaking.py` (`GET /api/modules/english_speaking_tutor/lessons`, `GET .../lessons/{id}`, `POST/GET/PATCH/DELETE /api/speaking/sessions`, `POST /api/speaking/sessions/{id}/repeat`).
-- ASGI verification passed: `GET /api/modules` lists all 3 modules; existing `socratic_coding_tutor` & `interview_prep` routes preserved; Kokoro WAV synthesis -> `/repeat` STT (`faster_whisper`) -> `evaluate_repeat` returned `status='correct'`, `similarity_percent=100`, updated `completed_sentences`, and sentence navigation (`next`/`reset`) worked.
+**Verified (Phase 5):**
+- Benchmarked Kokoro (`af_heart`, 24 kHz) vs Piper (`en_US-lessac-medium`, 22.05 kHz) across 3 lesson sentences at speeds `1.0` and `0.85` plus disk-cache hit check (`0 ms`).
+  - Kokoro: 6573 ms cold load, 1278–1731 ms synthesis, valid speed slowdown.
+  - Piper: 404 ms cold load, 82–143 ms synthesis, valid speed slowdown.
+  - Browser TTS: explicit `{mode: "browser", language: "en-US", rate: 0.9}` verified.
+- Benchmarked `faster_whisper` (`small.en`, CPU `int8`) vs `whisper_cpp` (`ggml-medium-32-2.en.bin`, 4 threads) on all 6 generated WAV samples (3 Kokoro + 3 Piper, normalized to 16 kHz mono):
+  - `faster_whisper`: 738 ms load, 3216–3451 ms per clip, 6/6 exact transcripts.
+  - `whisper_cpp`: 0 ms persistent load (subprocess), 15437–16475 ms per clip, 6/6 exact transcripts.
+- Verified YAML-only provider switching via `SPEECH_CONFIG_PATH` (`whisper_cpp` + `piper`) with zero Python edits.
+- Documented real metrics, caveats (synthetic clips vs live mic speech), model paths/sizes, and licences in `SPEECH_PROVIDERS.md`.
 
-**Next recommended action:** Execute Phase 5 (run real TTS & STT provider comparison tests across Kokoro, Piper, faster-whisper, and whisper.cpp; document actual results and licences in `SPEECH_PROVIDERS.md`).
+**Next recommended action:** Execute Phase 6 (Guided Conversation & Independent Roleplay Assessment via `prompt_builder.py`, `response_validator.py`, `/api/speaking/sessions/{id}/conversation`, and `/api/speaking/sessions/{id}/assess`).
