@@ -11,3 +11,16 @@
 - Tutor code-limit check cannot detect solutions explained in prose.
 
 **Next recommended action:** click through the UI in a browser; try other models via `OLLAMA_MODEL`; diversify interview examples.
+
+---
+
+## Iteration 2 (`MASTERPROMPT2.md`)
+
+**Stage:** Phase 1 complete — repository inspected, baseline verified, plan and continuity docs initialized.
+
+**Verified (Phase 1):**
+- `.venv/bin/python -c "from app.main import build_context; ctx = build_context(); print(list(ctx.modules))"` returned `['socratic_coding_tutor', 'interview_prep']`.
+- System environment checked: openSUSE Leap 16.0, 8 CPUs, 15 GiB RAM, 239 GiB free disk on `/data/Projects/tutorengine`, Python 3.13.14 in `.venv`, `ffmpeg`, `ffprobe`, `cmake`, `gcc`/`g++` (15.3), `make`, `git`, `curl` present; `uv` and `espeak-ng` absent from system PATH (will bootstrap `uv` in `/tmp` and check `espeak-ng` behavior during Phase 3).
+- Noted pre-existing unstaged changes in `skills/interview_prep/skill.md`, `skills/socratic_coding_tutor/skill.md`, and untracked `skills/*/1skill.md` — left untouched.
+
+**Next recommended action:** Execute Phase 2 (modular speech interfaces, managers, `config/speech.yaml`, `audio_utils`, `speech_evaluator`, `setup_models.py`, and `/api/speech/*` endpoints).
