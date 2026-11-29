@@ -38,12 +38,15 @@
 
 ## Iteration 3 (Runtime AI Provider Selection — Ollama & Google Gemini)
 
-**Stage:** Phase B complete — backend runtime AI provider endpoints, per-session pinning, strict no-fallback routing, and STT/TTS independence verified.
+**Stage:** Iteration 3 complete through Phase C — runtime AI provider selection (`Local AI — Ollama` & `Google AI — Gemini`), session pinning, zero-fallback enforcement, UI selector, live E2E verification, and documentation finished.
 
-**Verified (Phase B):**
-- `GET /api/ai/providers` and `GET /api/ai/health` report live sanitized provider status (`ollama` available, `gemini` not configured, zero secret/URL exposure).
-- Concurrent coding-tutor sessions pinned separately to `ollama` and `gemini`: `clear` retains pinned `ai_provider`; `gemini` turn returns `503` with safe configuration hint (zero silent fallback to Ollama); `ollama` turn succeeds normally against `qwen2.5:3b`.
-- Invalid `ai_provider` rejected with `400`.
-- Speaking independence verified: Listen & Repeat (`/repeat` via `faster_whisper` + `kokoro`) succeeds on a `gemini`-pinned session, while Guided Conversation (`/conversation`) on `gemini` fails cleanly with `503`.
+**Verified (Phase C):**
+- `frontend/index.html`, `frontend/style.css`, `frontend/app.js`: added `#ai-provider-list` selector on home view (`Local AI — Ollama` / `Google AI — Gemini` with live availability badges + gentle unavailable warning), sent `ai_provider` on session start for all 3 modules, and added `#pick-provider-pill`, `#session-provider-pill`, and `#speaking-provider-pill` pinned-provider badges.
+- Static checks passed: 97/97 DOM IDs match `index.html`, zero `innerHTML`, no secrets/keys in `app.js`, balanced JS delimiters, and AST scan confirms `app/api/chat.py` and `app/api/speaking.py` never import LLM or speech adapters directly.
+- Live Uvicorn E2E server test passed (`127.0.0.1:8000`): static frontend HTTP 200 with all selector/pill markers, `/api/ai/providers` (`ollama` ready, `gemini` not configured), `/api/ai/health`, `/api/speech/health` (`faster_whisper` + `kokoro` ready), multi-session Ollama vs Gemini pinning + `503` no-fallback check, and `english_speaking_tutor` Listen & Repeat (`gemini`-pinned session -> Kokoro + `faster_whisper` -> `correct`, 100%).
+- Updated `README.md` and `.agents/` continuity docs.
 
-**Next recommended action:** Execute Phase C (frontend runtime AI provider selector before session start, pinned provider badge during sessions, live E2E verification, and documentation updates).
+**Known issues / remaining notes:**
+- `.env` currently holds placeholder `GEMINI_API_KEY=YOUR_GEMINI_API_KEY_HERE`; live Google AI Studio HTTP verification awaits your real API key in `.env`.
+
+**Next recommended action:** Paste your real Gemini API key into `.env` (`GEMINI_API_KEY=...`), restart `.venv/bin/python -m app.main`, and test switching between `Local AI — Ollama` and `Google AI — Gemini` across all 3 modules at `http://127.0.0.1:8000`.

@@ -17,8 +17,18 @@
   <div id="banner" class="banner hidden" role="alert"></div>
 
   <main>
-    <!-- Home: module list -->
+    <!-- Home: AI provider + module list -->
     <section id="view-home">
+      <div id="ai-provider-box" class="panel provider-panel">
+        <div class="sp-stage-head">
+          <h2>AI Provider</h2>
+          <button type="button" id="ai-refresh" class="secondary">Refresh status</button>
+        </div>
+        <p class="muted small">Choose which AI provider a new learning session will use. Active sessions keep their selected provider.</p>
+        <div id="ai-provider-list" class="provider-grid" role="radiogroup" aria-label="Select AI Provider"></div>
+        <p id="ai-provider-warning" class="provider-warning hidden"></p>
+      </div>
+
       <h1>Choose a learning module</h1>
       <p class="muted">Select a module to start a new session.</p>
       <div id="module-list" class="cards"></div>
@@ -26,8 +36,11 @@
 
     <!-- Item selection (problem / question) -->
     <section id="view-pick" class="hidden">
-      <button class="link" id="pick-back">&larr; All modules</button>
-      <h1 id="pick-title"></h1>
+      <div class="session-head">
+        <button class="link" id="pick-back">&larr; All modules</button>
+        <h1 id="pick-title"></h1>
+        <span id="pick-provider-pill" class="pill muted-pill hidden"></span>
+      </div>
       <p class="muted" id="pick-desc"></p>
       <div id="item-list" class="cards"></div>
     </section>
@@ -37,6 +50,7 @@
       <div class="session-head">
         <button class="link" id="session-back">&larr; All modules</button>
         <h1 id="session-title"></h1>
+        <span id="session-provider-pill" class="pill muted-pill hidden"></span>
       </div>
 
       <div class="layout">
@@ -75,6 +89,7 @@
       <div class="session-head">
         <button class="link" id="speaking-back">&larr; All modules</button>
         <h1 id="speaking-title">English Speaking Tutor</h1>
+        <span id="speaking-provider-pill" class="pill muted-pill hidden"></span>
       </div>
 
       <div class="tabs" role="tablist" aria-label="Speaking tutor modes">

@@ -11,6 +11,9 @@ const state = {
   items: [],
   session: null,
   busy: false,
+  aiProviders: [],
+  selectedAiProvider: "ollama",
+  allowProviderSelection: true,
   speaking: {
     tab: "listen_repeat",
     lessons: [],
@@ -132,7 +135,83 @@ async function checkHealth() {
   }
 }
 
-/* ---------- home ---------- */
+/* ---------- home & AI providers ---------- */
+function selectedProviderObj() {
+  return state.aiProviders.find((p) => p.id === state.selectedAiProvider) || null;
+}
+
+function selectedProviderLabel() {
+  const p = selectedProviderObj();
+  return p ? p.label : state.selectedAiProvider;
+}
+
+function updateProviderWarning() {
+  const warn = $("ai-provider-warning");
+  const p = selectedProviderObj();
+  if (!p || p.available) {
+    warn.textContent = "";
+    warn.classList.add("hidden");
+    return;
+  }
+  warn.textContent =
+    `Selected provider (${p.label}) is currently unavailable: ${p.message} ` +
+    "LLM turns will fail rather than falling back to another provider. (Listen & Repeat still works offline.)";
+  warn.classList.remove("hidden");
+}
+
+function renderAiProviders() {
+  const list = $("ai-provider-list");
+  list.textContent = "";
+  if (!state.aiProviders.length) {
+    list.append(el("p", { class: "muted small", text: "Unable to load AI providers." }));
+    return;
+  }
+  for (const p of state.aiProviders) {
+    const selected = p.id === state.selectedAiProvider;
+    const badgeCls = p.available ? "solved" : (p.configured ? "bad" : "unsolved");
+    const badgeText = p.available ? "Available" : (p.configured ? "Unavailable" : "Not configured");
+    const disabled = !p.enabled || (!state.allowProviderSelection && !selected);
+
+    list.append(el("button", {
+      type: "button",
+      role: "radio",
+      "aria-checked": selected ? "true" : "false",
+      class: "provider-card" + (selected ? " selected" : ""),
+      disabled,
+      onclick: () => {
+        state.selectedAiProvider = p.id;
+        renderAiProviders();
+      },
+    },
+    el("div", { class: "provider-card-head" },
+      el("span", { class: "provider-title-wrap" },
+        el("span", { text: selected ? "●" : "○" }),
+        el("span", { text: p.label })),
+      el("span", { class: "provider-kind", text: p.kind === "cloud" ? "Cloud" : "Local" })),
+    el("div", { class: "provider-card-head" },
+      el("span", { class: `state-badge ${badgeCls}`, style: "margin-top:0;", text: badgeText }),
+      p.default ? el("span", { class: "muted small", text: "Default" }) : null),
+    el("span", { class: "small muted", text: p.message })));
+  }
+  updateProviderWarning();
+}
+
+async function loadAiProviders() {
+  try {
+    const data = await api("/api/ai/providers");
+    state.aiProviders = data.providers || [];
+    state.allowProviderSelection = Boolean(data.allow_provider_selection);
+    const validCurrent = state.aiProviders.some((p) => p.id === state.selectedAiProvider && p.enabled);
+    if (!validCurrent || !state.allowProviderSelection) {
+      state.selectedAiProvider = data.default_provider || "ollama";
+    }
+    renderAiProviders();
+  } catch (e) {
+    state.aiProviders = [];
+    renderAiProviders();
+  }
+}
+
 function kindLabel(kind) {
   if (kind === "interview") return "Interview";
   if (kind === "speaking") return "Speaking";
@@ -169,6 +248,9 @@ async function selectModule(module) {
   if (module.allow_item_switching) { await startSession(state.items[0].id); return; }
   $("pick-title").textContent = module.name;
   $("pick-desc").textContent = module.description;
+  const pickPill = $("pick-provider-pill");
+  pickPill.textContent = `AI: ${selectedProviderLabel()}`;
+  pickPill.classList.remove("hidden");
   const list = $("item-list");
   list.textContent = "";
   for (const it of state.items) {
@@ -183,10 +265,16 @@ async function selectModule(module) {
 /* ---------- Coding Tutor & Interview session ---------- */
 async function startSession(itemId) {
   try {
-    state.session = await api("/api/sessions", { method: "POST", body: { module_id: state.module.id, item_id: itemId } });
+    state.session = await api("/api/sessions", {
+      method: "POST",
+      body: { module_id: state.module.id, item_id: itemId, ai_provider: state.selectedAiProvider },
+    });
   } catch (e) { showBanner(e.message); return; }
   showBanner("");
   $("session-title").textContent = state.module.name;
+  const sessPill = $("session-provider-pill");
+  sessPill.textContent = `AI: ${state.session.ai_provider_label || selectedProviderLabel()}`;
+  sessPill.classList.remove("hidden");
   $("solved-box").classList.toggle("hidden", !state.module.has_solved_flag);
   $("next").classList.toggle("hidden", !state.module.allow_item_switching);
   $("retry").classList.add("hidden");
@@ -354,6 +442,7 @@ async function leaveSession() {
   showBanner("");
   showView("home");
   checkHealth();
+  loadAiProviders();
 }
 
 /* ---------- shared audio playback & MediaRecorder ---------- */
@@ -475,10 +564,18 @@ async function closeSpeakingSession() {
   state.speaking.lastTtsPayload = null;
 }
 
+function updateSpeakingProviderPill(sess = null) {
+  const pill = $("speaking-provider-pill");
+  const label = sess ? (sess.ai_provider_label || sess.ai_provider) : selectedProviderLabel();
+  pill.textContent = `AI: ${label}`;
+  pill.classList.remove("hidden");
+}
+
 async function openSpeakingModule(module, initialTab = "listen_repeat") {
   await closeSpeakingSession();
   showBanner("");
   $("speaking-title").textContent = module ? module.name : "English Speaking Tutor";
+  updateSpeakingProviderPill(null);
   try {
     const res = await api("/api/modules/english_speaking_tutor/lessons");
     state.speaking.lessons = res.lessons || [];
@@ -540,9 +637,13 @@ async function startListenRepeatLesson(lessonId) {
   await closeSpeakingSession();
   showBanner("");
   try {
-    const sess = await api("/api/speaking/sessions", { method: "POST", body: { lesson_id: lessonId } });
+    const sess = await api("/api/speaking/sessions", {
+      method: "POST",
+      body: { lesson_id: lessonId, ai_provider: state.selectedAiProvider },
+    });
     state.speaking.session = sess;
     state.speaking.lesson = sess.lesson;
+    updateSpeakingProviderPill(sess);
     renderListenRepeatLessons();
     renderListenRepeatStage();
   } catch (e) { showBanner(e.message); }
@@ -777,9 +878,13 @@ async function startConversationScenario(lessonId) {
   await closeSpeakingSession();
   showBanner("");
   try {
-    const sess = await api("/api/speaking/sessions", { method: "POST", body: { lesson_id: lessonId } });
+    const sess = await api("/api/speaking/sessions", {
+      method: "POST",
+      body: { lesson_id: lessonId, ai_provider: state.selectedAiProvider },
+    });
     state.speaking.session = sess;
     state.speaking.lesson = sess.lesson;
+    updateSpeakingProviderPill(sess);
     renderConversationScenarios(sess.mode);
     renderConversationStage();
   } catch (e) { showBanner(e.message); }
@@ -1080,8 +1185,9 @@ $("pick-back").addEventListener("click", () => showView("home"));
 $("home-link").addEventListener("click", (e) => {
   e.preventDefault();
   if (state.session) leaveSession();
-  else { closeSpeakingSession(); showBanner(""); showView("home"); checkHealth(); }
+  else { closeSpeakingSession(); showBanner(""); showView("home"); checkHealth(); loadAiProviders(); }
 });
+$("ai-refresh").addEventListener("click", () => { checkHealth(); loadAiProviders(); });
 $("open-diagnostics-btn").addEventListener("click", async () => {
   if (state.session) await leaveSession();
   const speakingMod = state.modules.find((m) => m.kind === "speaking") || null;
@@ -1094,6 +1200,7 @@ $("speaking-back").addEventListener("click", async () => {
   showBanner("");
   showView("home");
   checkHealth();
+  loadAiProviders();
 });
 document.querySelectorAll("#view-speaking .tab").forEach((btn) => {
   btn.addEventListener("click", () => switchSpeakingTab(btn.dataset.tab));
@@ -1128,4 +1235,5 @@ $("diag-stt-rec").addEventListener("click", triggerDiagSttRecord);
 $("diag-stt-stop").addEventListener("click", () => stopActiveRecording(false));
 
 checkHealth();
+loadAiProviders();
 loadModules();

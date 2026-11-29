@@ -23,3 +23,9 @@
   - TTS adapters: `kokoro` (`af_heart`, primary), `piper-tts` (`en_US-lessac-medium`), and explicit `browser` TTS capability.
 - Explicit model download/setup (`app/speech/setup_models.py`), no silent startup downloads, browser `MediaRecorder` + FFmpeg audio normalization, developer speech diagnostics tab in frontend.
 - Target environment: openSUSE Leap 16.0 (CPU only, no CUDA; `ffmpeg`, `ffprobe`, `cmake`, `gcc`/`g++` installed; `espeak-ng` RPM absent from host, bundled `espeakng-loader` handles Python runtime G2P inside `.venv`).
+
+## Iteration 3 (Runtime AI Provider Selection — Ollama & Google Gemini)
+
+**Objective:** Support runtime selection between local `ollama` (`qwen2.5:3b`, default) and cloud `gemini` (`gemini-3.8-flash` via Google AI Studio REST v1beta) across all learning modules without altering module prompts, evaluation logic, or independent STT/TTS speech providers.
+
+**Key requirements:** `config/ai.yaml`, backend-only `GEMINI_API_KEY` in gitignored `.env` (+ empty entry in `.env.example`), provider-independent `app/llm/` interface/adapters/manager, `/api/ai/providers` & `/api/ai/health`, per-session `ai_provider` pinning, zero silent fallback, and home-page UI selector + pinned-provider indicator.

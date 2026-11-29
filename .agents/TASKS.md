@@ -26,4 +26,5 @@
 
 - [x] Phase A: `config/ai.yaml`, `.env.example` + gitignored `.env` placeholder, strict `AISettings` loader, `app/llm/` interface/adapters (`OllamaProvider`, `GeminiProvider`) & `LLMManager`
 - [x] Phase B: Backend session pinning (`Session.ai_provider`), `/api/ai/providers` & `/api/ai/health`, update `/api/sessions`, `/api/chat`, `/api/speaking/*` with zero silent fallback
-- [ ] Phase C: Frontend runtime AI provider selector before session start, pinned provider display during sessions, live E2E verification, documentation updates
+- [x] Phase C: Frontend runtime AI provider selector before session start, pinned provider display during sessions, live E2E verification, documentation updates
+- [ ] Live Google Gemini API call test with a real user-supplied `GEMINI_API_KEY` in `.env` (currently `.env` holds placeholder `YOUR_GEMINI_API_KEY_HERE`; HTTP 200/401/429 tested via mocks and placeholder `503` tested live)

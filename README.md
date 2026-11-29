@@ -1,12 +1,12 @@
 # AI Learning Platform (tutor-engine)
 
-A small, local, modular learning platform demonstrating how a locally hosted LLM (via [Ollama](https://ollama.com)) and modular local Speech-to-Text (STT) / Text-to-Speech (TTS) engines follow declarative skill configurations and policies. Three modules ship by default:
+A small, local-first modular learning platform demonstrating how locally hosted ([Ollama](https://ollama.com)) and cloud (Google AI Studio **Gemini**) LLMs—plus modular local Speech-to-Text (STT) and Text-to-Speech (TTS) engines—follow declarative skill configurations and policies. Three modules ship by default:
 
 - **Socratic Coding Tutor (`socratic_coding_tutor`)**: guides students through three programming problems with questions and hints. An application-controlled **solved flag** decides whether the full solution may be discussed.
 - **Interview Preparation (`interview_prep`)**: asks a question, evaluates the student's free-text answer against a per-question rubric, and the **backend** decides acceptance from a configurable threshold.
-- **English Speaking Tutor (`english_speaking_tutor`)**: supports **Listen & Repeat** (browser recording -> STT -> deterministic `difflib` word-matching feedback, no LLM call), **Guided Conversation** (voice/text scenario chat via Ollama + TTS playback), and **Independent Roleplay Assessment** (structured 5-criterion evaluation + backend-controlled pass threshold).
+- **English Speaking Tutor (`english_speaking_tutor`)**: supports **Listen & Repeat** (browser recording -> STT -> deterministic `difflib` word-matching feedback, no LLM call), **Guided Conversation** (voice/text scenario chat via the session's selected LLM + TTS playback), and **Independent Roleplay Assessment** (structured 5-criterion evaluation + backend-controlled pass threshold).
 
-Stack: FastAPI, Uvicorn, Pydantic, PyYAML, httpx, python-dotenv, `faster-whisper`, `whisper.cpp` (CLI), `kokoro` (`misaki`), `piper-tts`, `soundfile`, `ffmpeg`; vanilla HTML/CSS/JS frontend; in-memory sessions; `uv` for Python dependency management. No database, no external APIs, no code execution.
+Stack: FastAPI, Uvicorn, Pydantic, PyYAML, httpx, python-dotenv, `faster-whisper`, `whisper.cpp` (CLI), `kokoro` (`misaki`), `piper-tts`, `soundfile`, `ffmpeg`; vanilla HTML/CSS/JS frontend; in-memory sessions; `uv` for Python dependency management. No database, no code execution.
 
 See [SKILL_LOADING_GUIDE.md](SKILL_LOADING_GUIDE.md) for how skill files reach the model, and [SPEECH_PROVIDERS.md](SPEECH_PROVIDERS.md) for real STT/TTS benchmark measurements and licensing notes.
 
@@ -20,9 +20,11 @@ browser (HTML/CSS/JS + MediaRecorder)
                              |-- skill_loader       modules & YAML lessons from config/skills.yaml
                              |-- policy_engine      3 global policies
                              |-- prompt_builder     system prompt + bounded history
-                             |-- llm_manager        Ollama /api/chat (httpx)
+                             |-- app/llm/           provider-independent LLMManager
+                             |    |-- ollama        Local AI (http://localhost:11434)
+                             |    `-- gemini        Google AI Studio REST v1beta (x-goog-api-key)
                              |-- response_validator tutor, interview & speaking validators
-                             |-- session_manager    in-memory sessions
+                             |-- session_manager    in-memory sessions (ai_provider pinned on start)
                              `-- app/speech/        provider-agnostic STTManager & TTSManager
                                   |-- stt/          faster_whisper (small.en) | whisper_cpp (distil-medium.en)
                                   |-- tts/          kokoro (af_heart) | piper (en_US-lessac-medium) | browser
@@ -30,16 +32,17 @@ browser (HTML/CSS/JS + MediaRecorder)
                                   `-- speech_evaluator  difflib word matching (not pronunciation scoring)
 ```
 
-All model, speech-provider, and audio limits live only in backend YAML (`config/config.yaml` and `config/speech.yaml`). The frontend never sees prompts, policies, or host filesystem paths.
+All model, AI-provider, speech-provider, and audio limits live only in backend YAML (`config/config.yaml`, `config/ai.yaml`, and `config/speech.yaml`) and `.env`. The frontend never sees API keys, prompts, policies, or host filesystem paths.
 
 ---
 
 ## Directory Structure
 
 ```text
-app/            backend (main, config_loader, skill_loader, prompt_builder, llm_manager,
+app/            backend (main, config_loader, skill_loader, prompt_builder, llm/, llm_manager,
                 policy_engine, session_manager, response_validator, deps, api/, schemas/, speech/)
-config/         config.yaml (LLM/app/sessions), skills.yaml (module registry), speech.yaml (STT/TTS/audio)
+config/         config.yaml (app/sessions), ai.yaml (Ollama & Gemini runtime config),
+                skills.yaml (module registry), speech.yaml (STT/TTS/audio)
 policies/global security.md, instruction_hierarchy.md, behavioral_constraints.md
 skills/         one folder per module: skill.md, config.yaml, examples.yaml, policy.md, problems/ or lessons/
 frontend/       index.html, style.css, app.js
@@ -111,12 +114,21 @@ cmake --build tools/whisper.cpp/build --config Release -j 4
 
 ---
 
-## 3. Ollama & Starting the Application
+## 3. Runtime AI Providers (Ollama & Google Gemini) and Starting the Application
+
+LLM settings and defaults live in `config/ai.yaml`. Both **Local AI — Ollama** (`default_provider: ollama`) and **Google AI — Gemini** (`gemini-3.8-flash`) are supported independently of STT/TTS speech providers:
 
 ```bash
+# Local AI — Ollama
 ollama serve                 # skip if Ollama already runs as a service
-ollama pull qwen2.5:3b       # default model in config/config.yaml
+ollama pull qwen2.5:3b       # default model in config/ai.yaml
+
+# Google AI — Gemini (optional cloud provider)
+# Edit .env (gitignored; copy from .env.example if missing) and set:
+GEMINI_API_KEY=your-google-ai-studio-key
 ```
+
+Before starting a session on the home page, select **Local AI — Ollama** or **Google AI — Gemini**. The selected provider is pinned to that session for its lifetime (different sessions can use different providers), and failures never silently fall back to another provider. Speech providers (`config/speech.yaml`) remain completely independent (for example: Gemini LLM + `faster_whisper` STT + `kokoro` TTS).
 
 Start the combined FastAPI backend and frontend server:
 
@@ -126,7 +138,7 @@ Start the combined FastAPI backend and frontend server:
 uv run python -m app.main
 ```
 
-Open <http://127.0.0.1:8000>. Stop with `Ctrl+C`. (Override host/port with `APP_HOST`/`APP_PORT` or `config/config.yaml`, and Ollama model with `OLLAMA_MODEL`/`OLLAMA_BASE_URL`.)
+Open <http://127.0.0.1:8000>. Stop with `Ctrl+C`. (Override host/port with `APP_HOST`/`APP_PORT`, Ollama with `OLLAMA_MODEL`/`OLLAMA_BASE_URL`, and Gemini model with `GEMINI_MODEL`.)
 
 ---
 
