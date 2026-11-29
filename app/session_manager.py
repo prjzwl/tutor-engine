@@ -19,6 +19,7 @@ class Session:
     attempts: int = 0
     busy: bool = False  # guards against concurrent turns on one session
     speaking_state: dict[str, Any] | None = None
+    ai_provider: str = "ollama"
 
 
 class SessionManager:
@@ -32,6 +33,7 @@ class SessionManager:
         item_id: str | None,
         solved: bool = False,
         speaking_state: dict[str, Any] | None = None,
+        ai_provider: str = "ollama",
     ) -> Session:
         while len(self._sessions) >= self._cfg.max_sessions:
             self._sessions.pop(next(iter(self._sessions)))  # evict oldest
@@ -42,6 +44,7 @@ class SessionManager:
             item_id=item_id,
             solved=solved,
             speaking_state=speaking_state,
+            ai_provider=ai_provider,
         )
         self._sessions[sid] = session
         return session

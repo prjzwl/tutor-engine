@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Respon
 
 from app.api.speech import tts_result_to_out
 from app.deps import AppContext, get_ctx, get_module, get_session
-from app.llm_manager import LLMBadResponse
+from app.llm import InvalidAIProviderError, LLMBadResponse
 from app.policy_engine import looks_suspicious
 from app.prompt_builder import build_messages
 from app.response_validator import (
@@ -69,7 +69,12 @@ def _get_speaking_session(ctx: AppContext, session_id: str) -> tuple[Session, Mo
     return session, module, lesson
 
 
-def _speaking_session_out(session: Session, module: Module, lesson: dict[str, Any]) -> SpeakingSessionOut:
+def _speaking_session_out(
+    session: Session,
+    module: Module,
+    lesson: dict[str, Any],
+    ctx: AppContext,
+) -> SpeakingSessionOut:
     st = session.speaking_state or {}
     sentences = lesson.get("sentences") or []
     last_fb = st.get("last_repeat_feedback")
@@ -78,6 +83,8 @@ def _speaking_session_out(session: Session, module: Module, lesson: dict[str, An
         module_id=module.id,
         lesson_id=lesson["id"],
         mode=str(lesson.get("mode", "")),
+        ai_provider=session.ai_provider,
+        ai_provider_label=ctx.llm.provider_label(session.ai_provider),
         lesson=module.public_item(lesson),
         sentence_index=int(st.get("sentence_index", 0)),
         total_sentences=len(sentences),
@@ -165,6 +172,11 @@ async def create_speaking_session(
     if lesson is None:
         raise HTTPException(404, f"Unknown lesson '{body.lesson_id}'")
 
+    try:
+        provider_id = ctx.llm.resolve_provider_id(body.ai_provider)
+    except InvalidAIProviderError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
     mode = str(lesson.get("mode", "listen_repeat"))
     speaking_state: dict[str, Any] = {
         "mode": mode,
@@ -175,17 +187,22 @@ async def create_speaking_session(
         "last_repeat_feedback": None,
         "last_assessment": None,
     }
-    session = ctx.sessions.create(module.id, lesson["id"], speaking_state=speaking_state)
+    session = ctx.sessions.create(
+        module.id,
+        lesson["id"],
+        speaking_state=speaking_state,
+        ai_provider=provider_id,
+    )
     opening = lesson.get("opening_line")
     if mode in ("guided_conversation", "roleplay_assessment") and isinstance(opening, str) and opening.strip():
         ctx.sessions.append(session, "assistant", opening.strip())
-    return _speaking_session_out(session, module, lesson)
+    return _speaking_session_out(session, module, lesson, ctx)
 
 
 @router.get("/api/speaking/sessions/{session_id}", response_model=SpeakingSessionOut)
 async def read_speaking_session(session_id: str, ctx: AppContext = Depends(get_ctx)) -> SpeakingSessionOut:
     session, module, lesson = _get_speaking_session(ctx, session_id)
-    return _speaking_session_out(session, module, lesson)
+    return _speaking_session_out(session, module, lesson, ctx)
 
 
 @router.patch("/api/speaking/sessions/{session_id}", response_model=SpeakingSessionOut)
@@ -208,7 +225,7 @@ async def update_speaking_session(
         opening = lesson.get("opening_line")
         if lesson.get("mode") in ("guided_conversation", "roleplay_assessment") and isinstance(opening, str) and opening.strip():
             ctx.sessions.append(session, "assistant", opening.strip())
-        return _speaking_session_out(session, module, lesson)
+        return _speaking_session_out(session, module, lesson, ctx)
 
     if body.sentence_index is not None:
         if total == 0:
@@ -226,7 +243,7 @@ async def update_speaking_session(
             session.speaking_state["sentence_index"] = max(0, cur - 1)
             session.speaking_state["last_repeat_feedback"] = None
 
-    return _speaking_session_out(session, module, lesson)
+    return _speaking_session_out(session, module, lesson, ctx)
 
 
 @router.post("/api/speaking/sessions/{session_id}/repeat", response_model=RepeatTurnOut)
@@ -306,7 +323,7 @@ async def submit_repeat_attempt(
     finally:
         session.busy = False
 
-    return RepeatTurnOut(feedback=fb, session=_speaking_session_out(session, module, lesson))
+    return RepeatTurnOut(feedback=fb, session=_speaking_session_out(session, module, lesson, ctx))
 
 
 @router.post("/api/speaking/sessions/{session_id}/conversation", response_model=SpeakingConversationTurnOut)
@@ -350,8 +367,8 @@ async def submit_conversation_turn(
             looks_suspicious(user_text),
             speaking_action="turn",
         )
-        raw_reply = await ctx.llm.chat(messages, json_mode=True)
-        parsed = parse_speaking_turn(raw_reply, [ctx.settings.model.base_url])
+        raw_reply = await ctx.llm.chat(session.ai_provider, messages, json_mode=True)
+        parsed = parse_speaking_turn(raw_reply, ctx.llm.internal_strings(session.ai_provider))
 
         ctx.sessions.append(session, "user", user_text)
         ctx.sessions.append(session, "assistant", parsed.reply)
@@ -380,10 +397,12 @@ async def submit_conversation_turn(
         explanation=parsed.explanation,
         hint=parsed.hint,
         turn_count=int(session.speaking_state["turn_count"]),
+        ai_provider=session.ai_provider,
+        ai_provider_label=ctx.llm.provider_label(session.ai_provider),
         stt=stt_out,
         tts=tts_out,
         tts_error=tts_error,
-        session=_speaking_session_out(session, module, lesson),
+        session=_speaking_session_out(session, module, lesson, ctx),
     )
 
 
@@ -431,7 +450,7 @@ async def assess_speaking_session(
             suspicious=False,
             speaking_action="assess",
         )
-        raw = await ctx.llm.chat(messages, json_mode=True)
+        raw = await ctx.llm.chat(session.ai_provider, messages, json_mode=True)
         try:
             parsed = parse_speaking_assessment(raw)
         except InvalidModelOutput as first_err:
@@ -448,7 +467,7 @@ async def assess_speaking_session(
                     ),
                 },
             ]
-            raw = await ctx.llm.chat(retry, json_mode=True)
+            raw = await ctx.llm.chat(session.ai_provider, retry, json_mode=True)
             try:
                 parsed = parse_speaking_assessment(raw)
             except InvalidModelOutput as exc:
@@ -484,7 +503,9 @@ async def assess_speaking_session(
 
     return SpeakingAssessmentOut(
         **assessment_data,
-        session=_speaking_session_out(session, module, lesson),
+        ai_provider=session.ai_provider,
+        ai_provider_label=ctx.llm.provider_label(session.ai_provider),
+        session=_speaking_session_out(session, module, lesson, ctx),
     )
 
 

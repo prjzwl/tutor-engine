@@ -38,12 +38,12 @@
 
 ## Iteration 3 (Runtime AI Provider Selection — Ollama & Google Gemini)
 
-**Stage:** Phase A complete — `config/ai.yaml`, `.env.example`, gitignored `.env` placeholder, `AISettings`, `app/llm/` provider interface, `OllamaProvider`, `GeminiProvider`, and `LLMManager` implemented and verified.
+**Stage:** Phase B complete — backend runtime AI provider endpoints, per-session pinning, strict no-fallback routing, and STT/TTS independence verified.
 
-**Verified (Phase A):**
-- `.env` confirmed gitignored (`git status` excludes it); contains `GEMINI_API_KEY=YOUR_GEMINI_API_KEY_HERE`.
-- `load_ai_settings()` validates `config/ai.yaml` (`default_provider: ollama`, `gemini` model `gemini-3.8-flash`).
-- `GeminiProvider`: placeholder detection (`configured=False, available=False`, zero network call), `_convert_messages` (system instruction + model-first guard + alternating turns), mocked HTTP 200 (with `thought: true` filtering)/401/429, no key leakage in errors.
-- `LLMManager`: strict no-fallback check (`chat("gemini", ...)` fails with `LLMUnavailable` while Ollama is healthy) + live `OllamaProvider` check against `qwen2.5:3b` (`Ready.`, `"Ok"`).
+**Verified (Phase B):**
+- `GET /api/ai/providers` and `GET /api/ai/health` report live sanitized provider status (`ollama` available, `gemini` not configured, zero secret/URL exposure).
+- Concurrent coding-tutor sessions pinned separately to `ollama` and `gemini`: `clear` retains pinned `ai_provider`; `gemini` turn returns `503` with safe configuration hint (zero silent fallback to Ollama); `ollama` turn succeeds normally against `qwen2.5:3b`.
+- Invalid `ai_provider` rejected with `400`.
+- Speaking independence verified: Listen & Repeat (`/repeat` via `faster_whisper` + `kokoro`) succeeds on a `gemini`-pinned session, while Guided Conversation (`/conversation`) on `gemini` fails cleanly with `503`.
 
-**Next recommended action:** Execute Phase B (session pinning, `/api/ai/providers` & `/api/ai/health`, update `/api/sessions`, `/api/chat`, `/api/speaking/*`, and verify multi-session Ollama/Gemini behavior).
+**Next recommended action:** Execute Phase C (frontend runtime AI provider selector before session start, pinned provider badge during sessions, live E2E verification, and documentation updates).

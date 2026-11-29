@@ -25,5 +25,5 @@
 ## Iteration 3 — Runtime AI Provider Selection (Ollama & Google Gemini)
 
 - [x] Phase A: `config/ai.yaml`, `.env.example` + gitignored `.env` placeholder, strict `AISettings` loader, `app/llm/` interface/adapters (`OllamaProvider`, `GeminiProvider`) & `LLMManager`
-- [ ] Phase B: Backend session pinning (`Session.ai_provider`), `/api/ai/providers` & `/api/ai/health`, update `/api/sessions`, `/api/chat`, `/api/speaking/*` with zero silent fallback
+- [x] Phase B: Backend session pinning (`Session.ai_provider`), `/api/ai/providers` & `/api/ai/health`, update `/api/sessions`, `/api/chat`, `/api/speaking/*` with zero silent fallback
 - [ ] Phase C: Frontend runtime AI provider selector before session start, pinned provider display during sessions, live E2E verification, documentation updates

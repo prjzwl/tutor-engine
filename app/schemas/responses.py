@@ -51,6 +51,8 @@ class SessionOut(BaseModel):
     item_id: str | None
     solved: bool
     attempts: int
+    ai_provider: str
+    ai_provider_label: str
     messages: list[MessageOut]
     evaluation: EvaluationOut | None = None
 
@@ -58,7 +60,34 @@ class SessionOut(BaseModel):
 class ChatOut(BaseModel):
     reply: str
     solved: bool
+    ai_provider: str
+    ai_provider_label: str
     evaluation: EvaluationOut | None = None
+
+
+class AIProviderStatusOut(BaseModel):
+    id: str
+    label: str
+    kind: Literal["local", "cloud"]
+    enabled: bool
+    configured: bool
+    available: bool
+    default: bool
+    message: str
+
+
+class AIProvidersOut(BaseModel):
+    default_provider: str
+    allow_provider_selection: bool
+    pin_provider_on_session_start: bool
+    providers: list[AIProviderStatusOut]
+
+
+class AIHealthOut(BaseModel):
+    status: str  # "ok" | "degraded"
+    any_available: bool
+    default_provider: str
+    providers: list[AIProviderStatusOut]
 
 
 class SpeechProviderHealthOut(BaseModel):
@@ -145,6 +174,8 @@ class SpeakingSessionOut(BaseModel):
     module_id: str
     lesson_id: str
     mode: str
+    ai_provider: str
+    ai_provider_label: str
     lesson: dict[str, Any]
     sentence_index: int = 0
     total_sentences: int = 0
@@ -169,6 +200,8 @@ class SpeakingConversationTurnOut(BaseModel):
     explanation: str = ""
     hint: str = ""
     turn_count: int
+    ai_provider: str
+    ai_provider_label: str
     stt: TranscribeOut | None = None
     tts: SynthesizeOut | None = None
     tts_error: str | None = None
@@ -187,4 +220,6 @@ class SpeakingAssessmentOut(BaseModel):
     practice_suggestions: list[str]
     summary: str
     disclaimer: str
+    ai_provider: str
+    ai_provider_label: str
     session: SpeakingSessionOut

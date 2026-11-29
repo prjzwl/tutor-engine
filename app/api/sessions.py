@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.deps import AppContext, get_ctx, get_module, get_session, session_out
+from app.llm import InvalidAIProviderError
 from app.schemas.requests import CreateSessionRequest, StateUpdateRequest
 from app.schemas.responses import SessionOut
 
@@ -19,13 +20,17 @@ async def create_session(body: CreateSessionRequest, ctx: AppContext = Depends(g
         item_id = next(iter(module.items))
     elif module.get_item(item_id) is None:
         raise HTTPException(404, f"Unknown item '{item_id}' for module '{module.id}'")
+    try:
+        provider_id = ctx.llm.resolve_provider_id(body.ai_provider)
+    except InvalidAIProviderError as exc:
+        raise HTTPException(400, str(exc)) from exc
     solved = body.solved if module.config.session.use_solved_flag else False
-    return session_out(ctx.sessions.create(module.id, item_id, solved))
+    return session_out(ctx.sessions.create(module.id, item_id, solved, ai_provider=provider_id), ctx)
 
 
 @router.get("/{session_id}", response_model=SessionOut)
 async def read_session(session_id: str, ctx: AppContext = Depends(get_ctx)) -> SessionOut:
-    return session_out(get_session(ctx, session_id))
+    return session_out(get_session(ctx, session_id), ctx)
 
 
 @router.patch("/{session_id}/state", response_model=SessionOut)
@@ -45,7 +50,7 @@ async def update_state(session_id: str, body: StateUpdateRequest, ctx: AppContex
         if not module.config.session.use_solved_flag:
             raise HTTPException(400, "This module has no solved flag")
         session.solved = body.solved  # application-provided, authoritative
-    return session_out(session)
+    return session_out(session, ctx)
 
 
 @router.post("/{session_id}/clear", response_model=SessionOut)
@@ -54,7 +59,7 @@ async def clear_session(session_id: str, ctx: AppContext = Depends(get_ctx)) -> 
     if session.busy:
         raise HTTPException(409, "A request is in progress for this session")
     ctx.sessions.clear(session)
-    return session_out(session)
+    return session_out(session, ctx)
 
 
 @router.delete("/{session_id}", status_code=204)

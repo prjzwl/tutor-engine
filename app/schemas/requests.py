@@ -17,6 +17,7 @@ class CreateSessionRequest(_Strict):
     module_id: str = Field(pattern=_ID)
     item_id: str | None = Field(None, pattern=_ID)
     solved: StrictBool = False
+    ai_provider: str | None = Field(None, pattern=_ID)
 
 
 class ChatRequest(_Strict):
@@ -58,6 +59,7 @@ class SynthesizeRequest(_Strict):
 
 class CreateSpeakingSessionRequest(_Strict):
     lesson_id: str = Field(pattern=_ID)
+    ai_provider: str | None = Field(None, pattern=_ID)
 
 
 class SpeakingStateUpdateRequest(_Strict):

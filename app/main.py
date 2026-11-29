@@ -11,10 +11,10 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import chat, modules, sessions, speaking, speech
-from app.config_loader import BASE_DIR, ConfigError, load_settings, load_speech_settings
+from app.api import ai, chat, modules, sessions, speaking, speech
+from app.config_loader import BASE_DIR, ConfigError, load_ai_settings, load_settings, load_speech_settings
 from app.deps import AppContext
-from app.llm_manager import LLMError, OllamaClient
+from app.llm import LLMError, LLMManager
 from app.policy_engine import load_global_policies
 from app.session_manager import SessionManager
 from app.skill_loader import load_modules
@@ -28,14 +28,16 @@ FRONTEND_DIR = BASE_DIR / "frontend"
 
 def build_context() -> AppContext:
     settings = load_settings()
+    ai_settings = load_ai_settings()
     speech_settings = load_speech_settings()
     return AppContext(
         settings=settings,
+        ai_settings=ai_settings,
         speech_settings=speech_settings,
         modules=load_modules(),
         policies=load_global_policies(settings),
         sessions=SessionManager(settings.sessions),
-        llm=OllamaClient(settings),
+        llm=LLMManager(ai_settings),
         stt=STTManager(speech_settings),
         tts=TTSManager(speech_settings),
     )
@@ -51,11 +53,11 @@ async def lifespan(app: FastAPI):
         raise SystemExit(f"\nConfiguration error: {exc}\n") from exc
     app.state.ctx = ctx
     log.info("Loaded modules: %s", ", ".join(ctx.modules))
-    reachable, available, detail = await ctx.llm.status()
-    if available:
-        log.info("Ollama reachable; configured model '%s' is available.", ctx.settings.model.name)
-    else:
-        log.error("LLM not ready: %s (chat requests will fail until fixed)", detail)
+    for st in await ctx.llm.status_all():
+        if st.available:
+            log.info("AI provider '%s' ready.", st.id)
+        else:
+            log.warning("AI provider '%s' not ready: %s", st.id, st.detail)
 
     stt_ready = await asyncio.to_thread(ctx.stt.try_startup_load)
     tts_ready = await asyncio.to_thread(ctx.tts.try_startup_load)
@@ -86,6 +88,7 @@ def create_app() -> FastAPI:
         log.error("Speech error: %s", exc)  # internal details only in logs
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.public_message})
 
+    app.include_router(ai.router)
     app.include_router(modules.router)
     app.include_router(sessions.router)
     app.include_router(chat.router)

@@ -10,13 +10,14 @@ router = APIRouter(prefix="/api", tags=["modules"])
 
 @router.get("/health", response_model=HealthOut)
 async def health(ctx: AppContext = Depends(get_ctx)) -> HealthOut:
-    reachable, available, _detail = await ctx.llm.status()  # detail stays in server logs
-    if available:
+    statuses = await ctx.llm.status_all()  # details stay in server logs
+    any_available = any(st.available for st in statuses)
+    if any_available:
         return HealthOut(status="ok", ai_available=True, message="Ready.")
     return HealthOut(
         status="degraded",
         ai_available=False,
-        message="The AI service is not available right now. Please contact the administrator.",
+        message="No AI provider is currently available. Check Ollama or configure GEMINI_API_KEY.",
     )
 
 
