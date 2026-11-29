@@ -28,3 +28,8 @@
 - [x] Phase B: Backend session pinning (`Session.ai_provider`), `/api/ai/providers` & `/api/ai/health`, update `/api/sessions`, `/api/chat`, `/api/speaking/*` with zero silent fallback
 - [x] Phase C: Frontend runtime AI provider selector before session start, pinned provider display during sessions, live E2E verification, documentation updates
 - [ ] Live Google Gemini API call test with a real user-supplied `GEMINI_API_KEY` in `.env` (currently `.env` holds placeholder `YOUR_GEMINI_API_KEY_HERE`; HTTP 200/401/429 tested via mocks and placeholder `503` tested live)
+
+## Iteration 4 — Docker & Microservice Support
+
+- [x] Optional microservice toggles in `app/main.py` (`SERVE_DEMO_UI`, `INTERNAL_API_KEY`, `CORS_ALLOW_ORIGINS`)
+- [x] `Dockerfile`, `.dockerignore`, `docker-compose.yml` (sibling `ollama`, `ollama-init`, `speech-models-init` profile, `tutor-engine` on `tutor-engine-net`), `.env.example`, `README.md`, and `.agents/` docs

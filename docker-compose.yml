@@ -1,0 +1,116 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: tutor-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    # Kept internal to tutor-engine-net by default to avoid conflicting with host Ollama (11434).
+    # Uncomment for local debugging from the host:
+    # ports:
+    #   - "127.0.0.1:11435:11434"
+    # Uncomment if running with an NVIDIA GPU on the host:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - tutor-net
+
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: tutor-ollama-init
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: "http://ollama:11434"
+      OLLAMA_MODEL: "${OLLAMA_MODEL:-qwen2.5:3b}"
+      OLLAMA_AUTO_PULL: "${OLLAMA_AUTO_PULL:-true}"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        if [ "$$OLLAMA_AUTO_PULL" != "true" ]; then
+          echo "[ollama-init] OLLAMA_AUTO_PULL=$$OLLAMA_AUTO_PULL; skipping automatic model pull."
+          exit 0
+        fi
+        if ollama show "$$OLLAMA_MODEL" >/dev/null 2>&1; then
+          echo "[ollama-init] Model '$$OLLAMA_MODEL' already present in ollama_data."
+        else
+          echo "[ollama-init] Pulling Ollama model '$$OLLAMA_MODEL'..."
+          ollama pull "$$OLLAMA_MODEL"
+          echo "[ollama-init] Model '$$OLLAMA_MODEL' is ready."
+        fi
+    networks:
+      - tutor-net
+
+  # Optional one-shot helper for fresh servers without pre-downloaded STT/TTS weights:
+  #   docker compose --profile setup run --rm speech-models-init
+  speech-models-init:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tutor-engine:latest
+    container_name: tutor-speech-models-init
+    profiles: ["setup"]
+    restart: "no"
+    volumes:
+      - ./models:/app/models
+    command: ["python", "-m", "app.speech.setup_models", "--stt", "faster_whisper", "--tts", "kokoro"]
+    networks:
+      - tutor-net
+
+  tutor-engine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tutor-engine:latest
+    container_name: tutor-engine
+    restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_healthy
+      ollama-init:
+        condition: service_completed_successfully
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_HOST: "0.0.0.0"
+      APP_PORT: "8000"
+      # Never inherit localhost from .env inside Docker; point to the sibling ollama service by default.
+      OLLAMA_BASE_URL: "${DOCKER_OLLAMA_BASE_URL:-http://ollama:11434}"
+      OLLAMA_MODEL: "${OLLAMA_MODEL:-}"
+      SERVE_DEMO_UI: "${SERVE_DEMO_UI:-true}"
+      INTERNAL_API_KEY: "${INTERNAL_API_KEY:-}"
+      CORS_ALLOW_ORIGINS: "${CORS_ALLOW_ORIGINS:-}"
+    ports:
+      - "${TUTOR_BIND_IP:-127.0.0.1}:${TUTOR_PORT:-8000}:8000"
+    volumes:
+      - ./models:/app/models
+      - tutor_data:/app/data
+      # Optional read-only mounts to edit YAML configs or skills without rebuilding the image:
+      # - ./config:/app/config:ro
+      # - ./skills:/app/skills:ro
+      # - ./policies:/app/policies:ro
+    networks:
+      - tutor-net
+
+volumes:
+  ollama_data:
+  tutor_data:
+
+networks:
+  tutor-net:
+    name: tutor-engine-net

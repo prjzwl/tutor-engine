@@ -50,3 +50,16 @@
 - `.env` currently holds placeholder `GEMINI_API_KEY=YOUR_GEMINI_API_KEY_HERE`; live Google AI Studio HTTP verification awaits your real API key in `.env`.
 
 **Next recommended action:** Paste your real Gemini API key into `.env` (`GEMINI_API_KEY=...`), restart `.venv/bin/python -m app.main`, and test switching between `Local AI — Ollama` and `Google AI — Gemini` across all 3 modules at `http://127.0.0.1:8000`.
+
+---
+
+## Iteration 4 (Docker & Microservice Support)
+
+**Stage:** Implemented `Dockerfile`, `.dockerignore`, `docker-compose.yml` (sibling `ollama` + `ollama-init` auto-pull + `tutor-engine` + optional `--profile setup` `speech-models-init`), microservice toggles in `app/main.py` (`SERVE_DEMO_UI`, `INTERNAL_API_KEY`, `CORS_ALLOW_ORIGINS`), `.env.example`, `README.md`, `BACKEND.md`, and `DEPLOYMENT.md` while preserving native `.venv/bin/python -m app.main` compatibility.
+
+**Verified:**
+- `docker compose config --quiet` and `docker compose --profile setup config --quiet` exited `0` (Docker Compose `v2.33.1`); verified `tutor-engine` resolves `APP_HOST=0.0.0.0`, `OLLAMA_BASE_URL=http://ollama:11434`, and named network `tutor-engine-net`.
+- FastAPI `TestClient` verified both modes cleanly:
+  - Default mode (`SERVE_DEMO_UI` unset, `INTERNAL_API_KEY` unset): `GET /` serves HTML demo UI (`200`), `GET /api/health` and `GET /api/modules` return `200` (`['socratic_coding_tutor', 'interview_prep', 'english_speaking_tutor']`) with `faster_whisper` and `kokoro` ready.
+  - Microservice mode (`SERVE_DEMO_UI=false`, `INTERNAL_API_KEY=secret-test-key`, `CORS_ALLOW_ORIGINS=http://localhost:3000`): `GET /` returns JSON `{"mode": "api-only", ...}` (`200`), `GET /api/health` succeeds without auth (`200`), `GET /api/modules` returns `401` without/with wrong `X-Internal-API-Key` (still carrying `access-control-allow-origin`) and `200` with the matching key, and CORS `OPTIONS` preflight returns `200` without auth.
+- Host Docker daemon check (`docker info --format '{{.ServerVersion}}'`): daemon is not currently running (`/var/run/docker.sock` missing), so live image build and container startup remain for when Docker daemon is started (`sudo systemctl start docker && docker compose up -d --build`).

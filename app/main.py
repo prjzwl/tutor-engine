@@ -2,12 +2,16 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
+from dotenv import load_dotenv
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -24,6 +28,13 @@ from app.speech.tts_manager import TTSManager
 
 log = logging.getLogger("app")
 FRONTEND_DIR = BASE_DIR / "frontend"
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() not in {"0", "false", "no", "off"}
 
 
 def build_context() -> AppContext:
@@ -76,7 +87,37 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
+    load_dotenv(BASE_DIR / ".env")
+    serve_demo_ui = _env_bool("SERVE_DEMO_UI", default=True)
+    internal_api_key = os.environ.get("INTERNAL_API_KEY", "").strip()
+    cors_origins = [
+        o.strip() for o in os.environ.get("CORS_ALLOW_ORIGINS", "").split(",") if o.strip()
+    ]
+
     app = FastAPI(title="AI Learning Platform", lifespan=lifespan)
+
+    if internal_api_key:
+
+        @app.middleware("http")
+        async def internal_api_key_guard(request: Request, call_next):
+            path = request.url.path
+            if request.method != "OPTIONS" and path.startswith("/api/") and path != "/api/health":
+                supplied = request.headers.get("x-internal-api-key", "")
+                if not hmac.compare_digest(supplied, internal_api_key):
+                    return JSONResponse(
+                        status_code=401,
+                        content={"detail": "Invalid or missing X-Internal-API-Key header."},
+                    )
+            return await call_next(request)
+
+    if cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=cors_origins,
+            allow_credentials=False,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
 
     @app.exception_handler(LLMError)
     async def llm_error_handler(request: Request, exc: LLMError) -> JSONResponse:
@@ -94,7 +135,19 @@ def create_app() -> FastAPI:
     app.include_router(chat.router)
     app.include_router(speech.router)
     app.include_router(speaking.router)
-    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+    if serve_demo_ui and FRONTEND_DIR.is_dir():
+        app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+    else:
+
+        @app.get("/", include_in_schema=False)
+        async def api_root() -> dict[str, str]:
+            return {
+                "service": "AI Learning Platform",
+                "mode": "api-only",
+                "docs": "/docs",
+                "health": "/api/health",
+            }
+
     return app
 
 

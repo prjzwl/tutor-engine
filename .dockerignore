@@ -1,0 +1,38 @@
+# Git & Python environments
+.git
+.gitignore
+.venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.mypy_cache
+
+# Secrets & local env overrides (passed at runtime via compose / env_file)
+.env
+.env.*
+env.example
+!.env.example
+
+# Heavy runtime artifacts, downloaded models & temp/cached audio
+models/
+tools/
+data/
+.ollama/
+*.wav
+*.mp3
+*.webm
+*.ogg
+*.log
+
+# Documentation & agent continuity notes
+.agents/
+MASTERPROMPT*.md
+SPEECH_PROVIDERS.md
+SKILL_LOADING_GUIDE.md
+README.md
+
+# Editors & OS
+.idea/
+.vscode/
+.DS_Store

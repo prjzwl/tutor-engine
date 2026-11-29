@@ -8,7 +8,7 @@ A small, local-first modular learning platform demonstrating how locally hosted 
 
 Stack: FastAPI, Uvicorn, Pydantic, PyYAML, httpx, python-dotenv, `faster-whisper`, `whisper.cpp` (CLI), `kokoro` (`misaki`), `piper-tts`, `soundfile`, `ffmpeg`; vanilla HTML/CSS/JS frontend; in-memory sessions; `uv` for Python dependency management. No database, no code execution.
 
-See [SKILL_LOADING_GUIDE.md](SKILL_LOADING_GUIDE.md) for how skill files reach the model, and [SPEECH_PROVIDERS.md](SPEECH_PROVIDERS.md) for real STT/TTS benchmark measurements and licensing notes.
+See [SKILL_LOADING_GUIDE.md](SKILL_LOADING_GUIDE.md) for how skill files reach the model, [SPEECH_PROVIDERS.md](SPEECH_PROVIDERS.md) for real STT/TTS benchmark measurements and licensing notes, [BACKEND.md](BACKEND.md) for connecting a separate backend to the REST API, and [DEPLOYMENT.md](DEPLOYMENT.md) for local/cloud Docker deployment.
 
 ---
 
@@ -139,6 +139,36 @@ uv run python -m app.main
 ```
 
 Open <http://127.0.0.1:8000>. Stop with `Ctrl+C`. (Override host/port with `APP_HOST`/`APP_PORT`, Ollama with `OLLAMA_MODEL`/`OLLAMA_BASE_URL`, and Gemini model with `GEMINI_MODEL`.)
+
+---
+
+## Docker Deployment (Microservice + Sibling Ollama)
+
+You can run `tutor-engine` normally via `.venv/bin/python -m app.main` **or** as a Dockerized microservice paired with a sibling Ollama container (`ollama/ollama:latest`). The two setups do not interfere with each other (use `TUTOR_PORT=8001` when running both simultaneously). For full teammate guides, see [BACKEND.md](BACKEND.md) (separate backend API integration) and [DEPLOYMENT.md](DEPLOYMENT.md) (local or cloud deployment).
+
+1. **Start the full stack (`ollama`, `ollama-init`, and `tutor-engine`):**
+   ```bash
+   docker compose up -d --build
+   ```
+   - `ollama-init` automatically pulls `qwen2.5:3b` (or `$OLLAMA_MODEL`) into the `ollama_data` Docker volume if not already present. Set `OLLAMA_AUTO_PULL=false` to skip automatic pulls.
+   - `ollama` stays private on the `tutor-engine-net` Docker network (no host port `11434` conflict with a local host `ollama serve`).
+   - `./models` is mounted into `/app/models` so existing pre-downloaded STT/TTS weights are reused automatically, and `data/tts_cache` persists in the `tutor_data` volume.
+
+2. **Bootstrap speech weights on a fresh server (if `./models/` is empty):**
+   ```bash
+   docker compose --profile setup run --rm speech-models-init
+   ```
+   > Note: `faster_whisper`, `kokoro`, `piper`, and `browser` run out of the box in Docker. Host-compiled `whisper_cpp` binaries (`tools/whisper.cpp/...`) are native host-only.
+
+3. **Run headless behind your own backend & auth layer:**
+   `tutor-engine` exposes its full REST API under `/api/*` (plus interactive Swagger docs at `/docs` when reachable) and runs 1 Uvicorn worker because active sessions are stored in memory. Set these env vars in `.env` or your Compose environment:
+   ```bash
+   SERVE_DEMO_UI=false                     # disables static demo UI at /, returns JSON API status
+   INTERNAL_API_KEY=your-shared-secret     # requires X-Internal-API-Key on /api/* (except /api/health)
+   # CORS_ALLOW_ORIGINS=http://localhost:3000  # only needed if a browser calls tutor-engine directly
+   # TUTOR_PORT=8001                       # avoid colliding with a native app.main on 8000
+   ```
+   In your main backend's `docker-compose.yml`, attach it to the external `tutor-engine-net` network and call `http://tutor-engine:8000/api/...` directly over internal Docker DNS (and proxy `GET /api/speech/audio/{audio_id}` for TTS WAV files). Gemini credentials stay backend-only via `.env` (`GEMINI_API_KEY=...`).
 
 ---
 
