@@ -99,16 +99,22 @@ def _render_config(module: Module) -> str:
 
 
 def _render_item(module: Module, session: Session) -> str:
-    item = module.get_item(session.item_id) if session.item_id else None
+    if session.custom_item is not None:
+        item = session.custom_item
+        ref = session.custom_reference
+    else:
+        item = module.get_item(session.item_id) if session.item_id else None
+        ref = module.references.get(item["id"]) if item is not None and "id" in item else None
     if item is None:
         return "No item is selected."
     body = "Selected item (the only item in scope):\n" + _dump(item)
-    ref = module.references.get(item["id"])
     if ref is not None and module.config.items.reference_requires_solved:
         if session.solved:
             body += "\n\nReference solution material (the student has solved the problem, so you may discuss it):\n" + _dump(ref)
         else:
             body += "\n\n(Reference solution material is withheld by the application while unsolved.)"
+    elif ref is not None:
+        body += "\n\nReference material:\n" + _dump(ref)
     return body
 
 

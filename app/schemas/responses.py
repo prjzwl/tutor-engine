@@ -90,6 +90,13 @@ class AIHealthOut(BaseModel):
     providers: list[AIProviderStatusOut]
 
 
+class AIChatOut(BaseModel):
+    reply: str
+    ai_provider: str
+    ai_provider_label: str
+    model: str
+
+
 class SpeechProviderHealthOut(BaseModel):
     provider: str
     model_or_voice: str

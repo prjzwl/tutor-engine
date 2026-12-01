@@ -57,6 +57,27 @@ class LLMManager:
         provider = self._providers.get(provider_id)
         return provider.label if provider is not None else provider_id
 
+    def model_name(self, provider_id: str) -> str:
+        provider = self._providers.get(provider_id)
+        return getattr(getattr(provider, "_cfg", None), "model", provider_id) if provider is not None else provider_id
+
+    async def resolve_auto_provider(self, requested: str | None) -> str:
+        """Resolve 'auto'/None to default if available, else first available enabled provider."""
+        if requested is None or requested.strip().lower() == "auto":
+            statuses = await self.status_all()
+            by_id = {st.id: st for st in statuses}
+            default_st = by_id.get(self.default_provider)
+            if default_st and default_st.enabled and default_st.available:
+                return default_st.id
+            for st in statuses:
+                if st.enabled and st.available:
+                    return st.id
+            raise LLMUnavailable(
+                "No AI provider is currently available",
+                "No configured AI provider (Ollama or Gemini) is currently reachable.",
+            )
+        return self.resolve_provider_id(requested)
+
     def resolve_provider_id(self, requested: str | None) -> str:
         """Validate requested provider at session creation; default if omitted."""
         if requested is None:

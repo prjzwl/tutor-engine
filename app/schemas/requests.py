@@ -2,11 +2,23 @@
 prompts, policies or model settings."""
 from __future__ import annotations
 
-from typing import Literal
+import json
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 _ID = r"^[A-Za-z0-9_\-]{1,64}$"
+_MAX_CONTEXT_CHARS = 32000
+
+
+def _validate_context(v: dict[str, Any] | None) -> dict[str, Any] | None:
+    if v is None:
+        return None
+    if not v:
+        raise ValueError("context must not be empty when provided")
+    if len(json.dumps(v, ensure_ascii=False, default=str)) > _MAX_CONTEXT_CHARS:
+        raise ValueError(f"context exceeds {_MAX_CONTEXT_CHARS} characters")
+    return v
 
 
 class _Strict(BaseModel):
@@ -18,6 +30,13 @@ class CreateSessionRequest(_Strict):
     item_id: str | None = Field(None, pattern=_ID)
     solved: StrictBool = False
     ai_provider: str | None = Field(None, pattern=_ID)
+    item_context: dict[str, Any] | None = None
+    reference_context: dict[str, Any] | None = None
+
+    @field_validator("item_context", "reference_context")
+    @classmethod
+    def _valid_context(cls, v: dict[str, Any] | None) -> dict[str, Any] | None:
+        return _validate_context(v)
 
 
 class ChatRequest(_Strict):
@@ -36,11 +55,18 @@ class ChatRequest(_Strict):
 class StateUpdateRequest(_Strict):
     solved: StrictBool | None = None
     item_id: str | None = Field(None, pattern=_ID)
+    item_context: dict[str, Any] | None = None
+    reference_context: dict[str, Any] | None = None
+
+    @field_validator("item_context", "reference_context")
+    @classmethod
+    def _valid_context(cls, v: dict[str, Any] | None) -> dict[str, Any] | None:
+        return _validate_context(v)
 
     @model_validator(mode="after")
     def _something(self) -> "StateUpdateRequest":
-        if self.solved is None and self.item_id is None:
-            raise ValueError("provide 'solved' and/or 'item_id'")
+        if self.solved is None and self.item_id is None and self.item_context is None:
+            raise ValueError("provide 'solved', 'item_id', and/or 'item_context'")
         return self
 
 
@@ -71,3 +97,15 @@ class SpeakingStateUpdateRequest(_Strict):
         if self.sentence_index is None and self.action is None:
             raise ValueError("provide 'sentence_index' or 'action'")
         return self
+
+
+class ChatMessageIn(_Strict):
+    role: Literal["system", "user", "assistant"]
+    content: str = Field(min_length=1, max_length=20000)
+
+
+class AIChatRequest(_Strict):
+    messages: list[ChatMessageIn] = Field(min_length=1, max_length=40)
+    ai_provider: str | None = Field(None, pattern=_ID)
+    json_mode: StrictBool = False
+    apply_global_policies: StrictBool = False
