@@ -19,3 +19,9 @@ modules:
     description: Practice spoken English with listen-and-repeat drills, guided conversations, and roleplay feedback.
     path: skills/english_speaking_tutor
     enabled: true
+
+  - id: general-ai-coach
+    name: General AI Coach
+    description: Pack-scoped AI coach that strictly restricts answers to the selected learning package.
+    path: skills/general-ai-coach
+    enabled: true

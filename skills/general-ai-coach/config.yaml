@@ -1,0 +1,29 @@
+skill:
+  id: general-ai-coach
+  enabled: true
+  kind: tutor
+
+behavior:
+  strict_pack_isolation: true
+  refuse_off_topic: true
+  refuse_cross_pack: true
+  ground_in_provided_context: true
+
+session:
+  allow_problem_switching: true
+  use_solved_flag: false
+
+response:
+  concise: true
+  use_markdown: true
+
+items:
+  content_dir: packs
+  public_fields: [id, title, display_name, safety_profile, audience, allowed_topics, disallowed_topics, tone, off_topic_refusal]
+  reference_requires_solved: false
+
+examples:
+  max_included: 6
+
+enforcement:
+  max_code_lines_unsolved: null

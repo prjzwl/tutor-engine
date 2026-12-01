@@ -64,7 +64,12 @@ def _dump(data: object) -> str:
     return yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=100).strip()
 
 
-def _render_examples(module: Module, solved: bool, mode: str | None = None) -> str:
+def _render_examples(
+    module: Module,
+    solved: bool,
+    mode: str | None = None,
+    item_id: str | None = None,
+) -> str:
     chosen = []
     for ex in module.examples:
         when = ex.get("when") or {}
@@ -72,9 +77,25 @@ def _render_examples(module: Module, solved: bool, mode: str | None = None) -> s
             continue
         if mode is not None and "mode" in when and when["mode"] != mode:
             continue
+        if item_id is not None and "item_id" in when and when["item_id"] != item_id:
+            continue
         chosen.append(ex)
         if len(chosen) >= module.config.examples.max_included:
             break
+    if not chosen and item_id is not None:
+        for ex in module.examples:
+            when = ex.get("when") or {}
+            if "solved" in when and when["solved"] != solved:
+                continue
+            if mode is not None and "mode" in when and when["mode"] != mode:
+                continue
+            if "item_id" in when:
+                continue
+            chosen.append(ex)
+            if len(chosen) >= module.config.examples.max_included:
+                break
+        if not chosen:
+            chosen = list(module.examples[: module.config.examples.max_included])
     blocks = []
     for ex in chosen:
         lines = [f"Example ({ex.get('category', 'general')}):"]
@@ -164,7 +185,7 @@ def build_system_prompt(
         _section("SELECTED MODULE POLICY", module.policy_text),
         _section("SELECTED MODULE SKILL", module.skill_text),
         _section("SELECTED MODULE CONFIGURATION", _render_config(module)),
-        _section("SELECTED EXAMPLES", _render_examples(module, session.solved, mode=example_mode)),
+        _section("SELECTED EXAMPLES", _render_examples(module, session.solved, mode=example_mode, item_id=session.item_id)),
         _section("SELECTED PROBLEM OR QUESTION", _render_item(module, session)),
         _section("CURRENT APPLICATION STATE", _render_state(module, session, speaking_action=speaking_action)),
     ]
